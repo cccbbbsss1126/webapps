@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>이미지 일괄 다운로더</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<h1>이미지 일괄 다운로더</h1>
+<p class="desc">상품 페이지에서 이미지 찾기를 누르면 고화질 이미지를 모아 보여드립니다.</p>
+<button id="findBtn" class="big primary">이미지 찾기</button>
+<div id="toolbar" class="toolbar" hidden>
+  <button id="selectAllBtn">전체 선택</button>
+  <button id="selectNoneBtn">전체 해제</button>
+  <span id="countText"></span>
+</div>
+<div id="list" class="list"></div>
+<button id="downloadBtn" class="big primary" hidden>선택한 이미지 저장</button>
+<p id="status" class="status"></p>
+<script src="popup.js"></script>
+</body>
+</html>

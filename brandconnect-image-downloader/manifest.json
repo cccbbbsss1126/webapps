@@ -1,0 +1,1 @@
+{"action":{"default_popup":"popup.html","default_title":"이미지 일괄 다운로더"},"background":{"service_worker":"background.js"},"description":"네이버 브랜드커넥트·쇼핑 상품 페이지에서 고화질 이미지를 한 번에 저장합니다.","host_permissions":["https://*.naver.com/*","https://*.pstatic.net/*"],"manifest_version":3,"name":"브랜드커넥트 이미지 일괄 다운로더","permissions":["activeTab","downloads","scripting"],"version":"1.0.0"}

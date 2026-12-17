@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>자바·스프링 부트 퀴즈</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;background:#f3f6fb;color:#1f2937}
+.wrap{max-width:820px;margin:0 auto;padding:20px 16px 48px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:26px 22px;box-shadow:0 8px 28px rgba(15,23,42,.07);margin-top:18px}
+h1{font-size:32px;margin:8px 0 6px}
+h2{font-size:25px;line-height:1.45;margin:10px 0 16px}
+p{font-size:18px;line-height:1.6;color:#475569}
+label{font-size:18px;font-weight:700;display:block;margin:18px 0 8px}
+input[type=text]{width:100%;font-size:20px;padding:16px;border:2px solid #cbd5e1;border-radius:14px}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:18px;font-size:20px;font-weight:800;cursor:pointer;margin-top:16px;background:#2563eb;color:#fff}
+.btn.secondary{background:#e2e8f0;color:#1f2937}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.check{display:flex;gap:12px;align-items:center;font-size:18px;margin-top:18px}
+.check input{width:26px;height:26px}
+.badge{display:inline-block;background:#dbeafe;color:#1d4ed8;font-weight:800;border-radius:999px;padding:6px 14px;font-size:16px}
+.progress{height:16px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:14px 0 6px}
+.bar{height:100%;background:#2563eb;width:0;transition:width .3s}
+.meta{display:flex;justify-content:space-between;font-size:17px;color:#475569;font-weight:700}
+.choice{display:block;width:100%;text-align:left;background:#f8fafc;border:2px solid #cbd5e1;border-radius:14px;padding:17px;font-size:19px;line-height:1.45;cursor:pointer;margin-top:12px;color:#1f2937}
+.choice:hover{border-color:#2563eb}
+.choice.correct{background:#dcfce7;border-color:#16a34a}
+.choice.wrong{background:#fee2e2;border-color:#dc2626}
+.choice:disabled{cursor:default;opacity:1}
+.feedback{border-radius:14px;padding:17px;font-size:18px;line-height:1.6;margin-top:18px;display:none}
+.feedback.ok{display:block;background:#f0fdf4;border:1px solid #86efac}
+.feedback.no{display:block;background:#fef2f2;border:1px solid #fca5a5}
+.score{font-size:56px;font-weight:900;text-align:center;margin:14px 0 4px;color:#2563eb}
+.center{text-align:center}
+.wrong-item{border-top:1px solid #e2e8f0;padding:16px 0;font-size:17px;line-height:1.6}
+.wrong-item b{font-size:18px}
+.hidden{display:none}
+@media(max-width:560px){h1{font-size:27px}h2{font-size:22px}.card{padding:22px 16px}.choice,.btn{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section id="startScreen" class="card">
+    <span class="badge">수업용 미니 퀴즈</span>
+    <h1>자바·스프링 부트 퀴즈</h1>
+    <p>자바 기초, 객체지향, 스프링 부트 기초를 한 문제씩 풀어 보세요. 선택하면 바로 정답과 쉬운 해설이 나옵니다.</p>
+    <label for="nameInput">이름</label>
+    <input id="nameInput" type="text" placeholder="이름을 입력하세요" autocomplete="name">
+    <label class="check"><input id="shuffleInput" type="checkbox" checked> 문제 순서 섞기</label>
+    <button id="startBtn" class="btn">퀴즈 시작하기</button>
+  </section>
+
+  <section id="quizScreen" class="card hidden">
+    <div class="meta"><span id="progressText"></span><span id="scoreText"></span></div>
+    <div class="progress"><div id="progressBar" class="bar"></div></div>
+    <span id="categoryBadge" class="badge"></span>
+    <h2 id="questionText"></h2>
+    <div id="choices"></div>
+    <div id="feedback" class="feedback"></div>
+    <button id="nextBtn" class="btn hidden">다음 문제</button>
+  </section>
+
+  <section id="resultScreen" class="card hidden">
+    <span class="badge">퀴즈 완료</span>
+    <div id="scoreBig" class="score"></div>
+    <p id="resultText" class="center"></p>
+    <div id="wrongList"></div>
+    <button id="retryBtn" class="btn">다시 풀기</button>
+    <button id="homeBtn" class="btn secondary">처음으로</button>
+  </section>
+</div>
+
+<script>
+"use strict";
+var QUESTIONS=[
+{cat:"자바 기초",q:"자바에서 정수를 저장하는 기본 자료형은 무엇인가요?",c:["int","String","boolean","double"],a:0,e:"int는 정수, double은 실수, boolean은 참·거짓, String은 문자열을 저장합니다."},
+{cat:"자바 기초",q:"다음 중 변수 이름으로 사용할 수 없는 것은?",c:["studentName","score2","2score","_count"],a:2,e:"변수 이름은 숫자로 시작할 수 없습니다."},
+{cat:"자바 기초",q:"조건이 참일 때만 코드를 실행하는 문장은?",c:["for","if","while","switch"],a:1,e:"if문은 조건이 참일 때 안쪽 코드를 실행합니다."},
+{cat:"자바 기초",q:"배열의 길이를 구하는 방법은?",c:["arr.length()","arr.size()","arr.length","arr.count"],a:2,e:"배열은 length 속성으로 길이를 구합니다. 괄호를 붙이지 않습니다."},
+{cat:"자바 기초",q:"문자열 두 개가 같은 내용인지 비교할 때 쓰는 것은?",c:["==","equals()","=","compare"],a:1,e:"문자열 내용 비교는 equals()를 사용합니다. ==는 같은 객체인지 비교합니다."},
+{cat:"자바 기초",q:"반복 횟수가 정해져 있을 때 주로 쓰는 반복문은?",c:["for","if","try","return"],a:0,e:"for문은 시작, 조건, 증감을 한곳에 써서 횟수가 정해진 반복에 편합니다."},
+{cat:"자바 기초",q:"메서드가 값을 돌려주지 않을 때 쓰는 반환형은?",c:["int","void","null","static"],a:1,e:"void는 반환값이 없다는 뜻입니다."},
+{cat:"자바 기초",q:"예외가 발생했을 때 처리하는 블록은?",c:["catch","class","import","package"],a:0,e:"try에서 예외가 나면 catch 블록이 처리합니다."},
+
+{cat:"객체지향",q:"클래스로부터 만들어진 실제 대상을 무엇이라고 하나요?",c:["패키지","객체(인스턴스)","메서드","변수"],a:1,e:"클래스는 설계도, 객체는 그 설계도로 만든 실제 대상입니다."},
+{cat:"객체지향",q:"객체가 만들어질 때 처음 실행되어 초기화를 담당하는 것은?",c:["소멸자","생성자","인터페이스","상수"],a:1,e:"생성자는 new로 객체를 만들 때 실행되어 초기값을 넣습니다."},
+{cat:"객체지향",q:"부모 클래스의 기능을 자식 클래스가 물려받는 것은?",c:["캡슐화","상속","다형성","추상화"],a:1,e:"상속은 extends로 부모의 필드와 메서드를 물려받는 것입니다."},
+{cat:"객체지향",q:"같은 이름의 메서드를 매개변수만 다르게 여러 개 만드는 것은?",c:["오버라이딩","오버로딩","상속","형변환"],a:1,e:"오버로딩은 이름은 같고 매개변수가 다른 메서드를 여러 개 만드는 것입니다."},
+{cat:"객체지향",q:"부모 메서드를 자식 클래스에서 다시 정의하는 것은?",c:["오버라이딩","오버로딩","캡슐화","생성자"],a:0,e:"오버라이딩은 상속받은 메서드를 자식에 맞게 다시 쓰는 것입니다."},
+{cat:"객체지향",q:"필드를 private으로 숨기고 메서드로 접근하게 하는 개념은?",c:["다형성","캡슐화","상속","인터페이스"],a:1,e:"캡슐화는 내부 데이터를 숨기고 정해진 방법으로만 접근하게 합니다."},
+{cat:"객체지향",q:"구현해야 할 메서드의 약속만 정해 두는 것은?",c:["인터페이스","배열","생성자","패키지"],a:0,e:"인터페이스는 무엇을 해야 하는지 약속을 정하고, 구현은 클래스가 합니다."},
+{cat:"객체지향",q:"객체 없이 클래스 이름으로 바로 호출할 수 있게 하는 키워드는?",c:["final","static","private","new"],a:1,e:"static 멤버는 객체를 만들지 않고 클래스 이름으로 사용할 수 있습니다."},
+
+{cat:"스프링 부트 기초",q:"스프링 부트 애플리케이션의 시작을 알리는 대표 어노테이션은?",c:["@Controller","@SpringBootApplication","@Service","@Repository"],a:1,e:"@SpringBootApplication이 붙은 클래스의 main에서 앱이 시작됩니다."},
+{cat:"스프링 부트 기초",q:"웹 요청을 받아 처리하는 클래스에 붙이는 어노테이션은?",c:["@Entity","@Controller","@Component","@Configuration"],a:1,e:"@Controller는 웹 요청을 받는 컨트롤러를 표시합니다. REST 응답에는 @RestController도 씁니다."},
+{cat:"스프링 부트 기초",q:"URL 주소와 메서드를 연결하는 어노테이션은?",c:["@GetMapping","@Autowired","@Value","@Bean"],a:0,e:"@GetMapping은 GET 요청 주소와 메서드를 연결합니다."},
+{cat:"스프링 부트 기초",q:"필요한 객체를 스프링이 자동으로 넣어 주는 것을 무엇이라고 하나요?",c:["의존성 주입(DI)","상속","직렬화","컴파일"],a:0,e:"의존성 주입은 필요한 객체를 직접 만들지 않고 스프링이 넣어 주는 방식입니다."},
+{cat:"스프링 부트 기초",q:"비즈니스 로직을 담당하는 클래스에 주로 붙이는 어노테이션은?",c:["@Service","@Entity","@GetMapping","@RequestParam"],a:0,e:"@Service는 핵심 업무 로직을 처리하는 서비스 클래스를 표시합니다."},
+{cat:"스프링 부트 기초",q:"데이터베이스 테이블과 연결되는 클래스에 붙이는 어노테이션은?",c:["@Controller","@Entity","@Service","@Bean"],a:1,e:"@Entity 클래스는 JPA가 테이블과 연결해 관리합니다."},
+{cat:"스프링 부트 기초",q:"스프링 부트 설정값을 적는 대표 파일은?",c:["application.properties","index.html","pom.xml만","style.css"],a:0,e:"포트, 데이터베이스 주소 같은 설정은 application.properties나 application.yml에 적습니다."},
+{cat:"스프링 부트 기초",q:"기본 웹 서버 포트를 바꾸는 설정은?",c:["server.port","spring.name","db.port만","web.html"],a:0,e:"application.properties에 server.port=8081처럼 적으면 포트가 바뀝니다."}
+];
+
+var state={name:"",list:[],index:0,score:0,wrong:[],answered:false};
+function $(id){return document.getElementById(id);}
+function shuffle(arr){var a=arr.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function show(id){["startScreen","quizScreen","resultScreen"].forEach(function(s){$(s).classList.toggle("hidden",s!==id);});}
+function start(){
+  state.name=$("nameInput").value.trim()||"수강생";
+  state.list=$("shuffleInput").checked?shuffle(QUESTIONS):QUESTIONS.slice();
+  state.index=0;state.score=0;state.wrong=[];
+  show("quizScreen");render();
+}
+function render(){
+  var item=state.list[state.index];
+  state.answered=false;
+  $("progressText").textContent=(state.index+1)+" / "+state.list.length+" 문제";
+  $("scoreText").textContent="맞힌 개수 "+state.score;
+  $("progressBar").style.width=((state.index)/state.list.length*100)+"%";
+  $("categoryBadge").textContent=item.cat;
+  $("questionText").textContent=item.q;
+  $("feedback").className="feedback";$("feedback").textContent="";
+  $("nextBtn").classList.add("hidden");
+  $("nextBtn").textContent=state.index===state.list.length-1?"결과 보기":"다음 문제";
+  var box=$("choices");box.innerHTML="";
+  item.c.forEach(function(text,i){
+    var b=document.createElement("button");
+    b.className="choice";b.type="button";
+    b.textContent=(i+1)+". "+text;
+    b.onclick=function(){answer(i,b);};
+    box.appendChild(b);
+  });
+}
+function answer(i,btn){
+  if(state.answered)return;
+  state.answered=true;
+  var item=state.list[state.index];
+  var buttons=$("choices").children;
+  for(var k=0;k<buttons.length;k++){buttons[k].disabled=true;}
+  buttons[item.a].classList.add("correct");
+  var fb=$("feedback");
+  if(i===item.a){
+    state.score++;
+    fb.className="feedback ok";
+    fb.textContent="정답입니다. "+item.e;
+  }else{
+    btn.classList.add("wrong");
+    state.wrong.push({item:item,picked:i});
+    fb.className="feedback no";
+    fb.textContent="아쉽습니다. 정답은 "+(item.a+1)+"번입니다. "+item.e;
+  }
+  $("scoreText").textContent="맞힌 개수 "+state.score;
+  $("progressBar").style.width=((state.index+1)/state.list.length*100)+"%";
+  $("nextBtn").classList.remove("hidden");
+}
+function next(){
+  if(state.index<state.list.length-1){state.index++;render();}
+  else{result();}
+}
+function result(){
+  show("resultScreen");
+  var total=state.list.length;
+  var point=Math.round(state.score/total*100);
+  $("scoreBig").textContent=point+"점";
+  $("resultText").textContent=state.name+"님, "+total+"문제 중 "+state.score+"문제를 맞혔습니다.";
+  var box=$("wrongList");box.innerHTML="";
+  if(state.wrong.length===0){
+    box.innerHTML="<p class='center'><b>틀린 문제가 없습니다. 훌륭합니다!</b></p>";
+    return;
+  }
+  var h=document.createElement("h2");h.textContent="틀린 문제 다시 보기";box.appendChild(h);
+  state.wrong.forEach(function(w){
+    var d=document.createElement("div");d.className="wrong-item";
+    d.innerHTML="<span class='badge'></span><br><b></b><br>내 답: <span class='mine'></span><br>정답: <span class='right'></span><br><span class='exp'></span>";
+    d.querySelector(".badge").textContent=w.item.cat;
+    d.querySelector("b").textContent=w.item.q;
+    d.querySelector(".mine").textContent=w.item.c[w.picked];
+    d.querySelector(".right").textContent=w.item.c[w.item.a];
+    d.querySelector(".exp").textContent=w.item.e;
+    box.appendChild(d);
+  });
+}
+$("startBtn").onclick=start;
+$("nextBtn").onclick=next;
+$("retryBtn").onclick=start;
+$("homeBtn").onclick=function(){show("startScreen");};
+$("nameInput").addEventListener("keydown",function(e){if(e.key==="Enter")start();});
+</script>
+</body>
+</html>
