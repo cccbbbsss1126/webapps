@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>채널 수익 통합 대시보드</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eef1f6;
+        --card: #ffffff;
+        --card-soft: #f6f8fb;
+        --ink: #16202f;
+        --muted: #5a6a80;
+        --line: #d9e1ec;
+        --input-bg: #fbfcfe;
+        --navy: #1b3a6b;
+        --up: #c92a2a;
+        --up-bg: #fdecec;
+        --down: #1c5fd6;
+        --down-bg: #e7eefc;
+        --warn: #b45309;
+        --warn-bg: #fdf0dd;
+        --ok: #157347;
+        --ok-bg: #e3f4ea;
+        --sample-bg: #fff3cd;
+        --sample-ink: #7a5b00;
+        --shadow: 0 2px 10px rgba(22, 42, 74, 0.07);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e141f;
+          --card: #182231;
+          --card-soft: #1e2a3d;
+          --ink: #eef3fa;
+          --muted: #a3b2c6;
+          --line: #2c3c54;
+          --input-bg: #111a28;
+          --navy: #9dbde8;
+          --up: #ff9a9a;
+          --up-bg: #3d1f24;
+          --down: #93b8ff;
+          --down-bg: #1d2c4d;
+          --warn: #ffc078;
+          --warn-bg: #3a2c14;
+          --ok: #7fd6a8;
+          --ok-bg: #173527;
+          --sample-bg: #3a3212;
+          --sample-ink: #ffe08a;
+          --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR",
+          -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 18px;
+        line-height: 1.5;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 48px; }
+
+      /* ---------- 상단 ---------- */
+      .topbar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+        margin-bottom: 6px;
+      }
+      .sample-badge {
+        background: var(--sample-bg); color: var(--sample-ink);
+        font-weight: 800; font-size: 16px;
+        padding: 6px 14px; border-radius: 999px;
+      }
+      .basis { color: var(--muted); font-size: 16px; font-weight: 600; }
+      .topbar .spacer { flex: 1; }
+      .btn {
+        min-height: 44px; padding: 8px 18px;
+        border: 1.5px solid var(--line); border-radius: 12px;
+        background: var(--card); color: var(--ink);
+        font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+      }
+      .btn:active { transform: translateY(1px); }
+      .btn-primary { background: var(--navy); border-color: var(--navy); color: #fff; }
+      @media (prefers-color-scheme: dark) { .btn-primary { color: #0e141f; } }
+      h1 { font-size: 30px; line-height: 1.25; margin: 10px 0 4px; letter-spacing: -0.02em; }
+      .hint { color: var(--muted); font-size: 16px; margin: 0 0 20px; }
+      .hint strong { color: var(--ink); }
+
+      /* ---------- 요약 카드 ---------- */
+      .summary {
+        display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+        margin-bottom: 26px;
+      }
+      .sum-card {
+        background: var(--card); border: 1px solid var(--line);
+        border-radius: 18px; padding: 18px 18px 14px; box-shadow: var(--shadow);
+      }
+      .sum-label { font-size: 16px; font-weight: 700; color: var(--muted); margin: 0; }
+      .sum-value {
+        font-size: 36px; font-weight: 800; letter-spacing: -0.02em;
+        margin: 2px 0 0; line-height: 1.2; word-break: keep-all;
+      }
+      .sum-value .unit { font-size: 19px; font-weight: 700; color: var(--muted); margin-left: 2px; }
+      .sum-sub { font-size: 15px; color: var(--muted); margin: 4px 0 0; }
+
+      /* ---------- 섹션 ---------- */
+      section { margin-bottom: 30px; }
+      .sec-head {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+        margin-bottom: 12px;
+      }
+      .sec-head h2 { font-size: 23px; margin: 0; letter-spacing: -0.01em; }
+      .sec-head .spacer { flex: 1; }
+      .panel {
+        background: var(--card); border: 1px solid var(--line);
+        border-radius: 18px; padding: 20px; box-shadow: var(--shadow);
+      }
+
+      /* ---------- 막대 그래프 ---------- */
+      .toggle { display: inline-flex; border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; }
+      .toggle button {
+        min-height: 44px; padding: 8px 20px; border: 0; cursor: pointer;
+        background: var(--card); color: var(--muted);
+        font: inherit; font-size: 16px; font-weight: 700;
+      }
+      .toggle button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+      @media (prefers-color-scheme: dark) {
+        .toggle button[aria-pressed="true"] { color: #0e141f; }
+      }
+      .bar-row { display: grid; grid-template-columns: 215px minmax(0, 1fr) 125px; align-items: center; gap: 12px; padding: 9px 0; }
+      .bar-row + .bar-row { border-top: 1px dashed var(--line); }
+      .bar-name { font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .bar-track { background: var(--card-soft); border: 1px solid var(--line); border-radius: 999px; height: 26px; overflow: hidden; }
+      .bar-fill { height: 100%; border-radius: 999px; width: 0; transition: width 0.35s ease; }
+      .bar-value { text-align: right; font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; }
+      @media (prefers-reduced-motion: reduce) { .bar-fill { transition: none; } }
+
+      /* ---------- 채널 카드 ---------- */
+      .channels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+      .chan {
+        min-width: 0;
+        background: var(--card); border: 1px solid var(--line);
+        border-radius: 18px; padding: 18px; box-shadow: var(--shadow);
+        border-top: 6px solid var(--chan-color, var(--navy));
+      }
+      .chan-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+      .platform {
+        flex: none; font-size: 14px; font-weight: 800; color: #fff;
+        background: var(--chan-color, var(--navy));
+        padding: 4px 11px; border-radius: 999px;
+      }
+      .chan-name {
+        flex: 1; min-width: 0; min-height: 44px;
+        font: inherit; font-size: 20px; font-weight: 800; color: var(--ink);
+        background: transparent; border: 1.5px solid transparent; border-radius: 10px;
+        padding: 4px 8px;
+      }
+      .chan-name:hover, .chan-name:focus { border-color: var(--line); background: var(--input-bg); outline: none; }
+      .mom {
+        flex: none; font-size: 15px; font-weight: 800;
+        padding: 5px 11px; border-radius: 999px; white-space: nowrap;
+      }
+      .mom.up { color: var(--up); background: var(--up-bg); }
+      .mom.down { color: var(--down); background: var(--down-bg); }
+      .mom.flat { color: var(--muted); background: var(--card-soft); }
+      .fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+      .field label { display: block; font-size: 15px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+      .field input {
+        width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px;
+        font: inherit; font-size: 19px; font-weight: 700; text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink); background: var(--input-bg);
+        border: 1.5px solid var(--line); border-radius: 12px;
+      }
+      .field input:focus { outline: 2px solid var(--navy); outline-offset: 1px; border-color: transparent; }
+      .chan-foot { margin: 12px 0 0; font-size: 15px; color: var(--muted); }
+
+      /* ---------- 체험단 표 ---------- */
+      .trial-table { width: 100%; border-collapse: collapse; }
+      .trial-table th {
+        text-align: left; font-size: 15px; color: var(--muted);
+        padding: 6px 8px 10px; border-bottom: 2px solid var(--line);
+        white-space: nowrap;
+      }
+      .trial-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+      .trial-table tr:last-child td { border-bottom: 0; }
+      .trial-table input[type="text"],
+      .trial-table input[type="date"],
+      .trial-table select {
+        width: 100%; min-height: 44px; padding: 7px 10px;
+        font: inherit; font-size: 16px; color: var(--ink);
+        background: var(--input-bg); border: 1.5px solid var(--line); border-radius: 10px;
+      }
+      .trial-table input:focus, .trial-table select:focus {
+        outline: 2px solid var(--navy); outline-offset: 1px; border-color: transparent;
+      }
+      .trial-table select { font-weight: 800; }
+      select.st-apply { color: var(--muted); }
+      select.st-picked { color: var(--down); background: var(--down-bg); }
+      select.st-writing { color: var(--warn); background: var(--warn-bg); }
+      select.st-done { color: var(--ok); background: var(--ok-bg); }
+      .dday {
+        display: inline-block; margin-top: 5px;
+        font-size: 14px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+        color: var(--muted); background: var(--card-soft); white-space: nowrap;
+      }
+      .dday.soon { color: var(--warn); background: var(--warn-bg); }
+      .dday.over { color: var(--up); background: var(--up-bg); }
+      .dday.done { color: var(--ok); background: var(--ok-bg); }
+      .del-btn {
+        min-width: 44px; min-height: 44px; padding: 6px 10px;
+        border: 1.5px solid var(--line); border-radius: 10px;
+        background: var(--card); color: var(--muted);
+        font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+      }
+      .empty-note { color: var(--muted); text-align: center; padding: 26px 10px; font-size: 17px; }
+      .foot-note { color: var(--muted); font-size: 15px; margin-top: 6px; }
+
+      /* ---------- 모바일 ---------- */
+      @media (max-width: 860px) {
+        .summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        .channels { grid-template-columns: minmax(0, 1fr); }
+      }
+      @media (max-width: 560px) {
+        body { font-size: 17px; }
+        .wrap { padding: 16px 12px 40px; }
+        h1 { font-size: 26px; }
+        .sum-value { font-size: 29px; }
+        .panel { padding: 16px 14px; }
+        .bar-row { grid-template-columns: 1fr auto; grid-template-areas: "name value" "track track"; row-gap: 5px; }
+        .bar-name { grid-area: name; }
+        .bar-value { grid-area: value; }
+        .bar-track { grid-area: track; }
+        .fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+        /* 체험단 표 -> 카드형으로 쌓기 (가로 스크롤 없음) */
+        .trial-table thead { display: none; }
+        .trial-table, .trial-table tbody, .trial-table tr, .trial-table td { display: block; width: 100%; }
+        .trial-table tr {
+          border: 1px solid var(--line); border-radius: 14px;
+          padding: 12px; margin-bottom: 12px; background: var(--card-soft);
+        }
+        .trial-table td { border: 0; padding: 5px 0; display: flex; align-items: center; gap: 10px; }
+        .trial-table td::before {
+          content: attr(data-label); flex: 0 0 76px;
+          font-size: 15px; font-weight: 700; color: var(--muted);
+        }
+        .trial-table td.cell-del::before { content: ""; flex-basis: 0; }
+        .trial-table td.cell-del { justify-content: flex-end; }
+        .dday { margin-top: 0; }
+        .deadline-cell { flex-wrap: wrap; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="topbar">
+        <span class="sample-badge">샘플 데이터</span>
+        <span class="basis" id="basisText">2026년 12월 기준 · 실제 숫자가 아닙니다</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="resetBtn">샘플로 되돌리기</button>
+      </div>
+
+      <h1>이번 달 한눈에 보기</h1>
+      <p class="hint">
+        아래 카드의 <strong>숫자를 직접 바꾸면</strong> 요약과 그래프가 바로 다시 계산됩니다.
+        새로고침하면 샘플 숫자로 돌아갑니다.
+      </p>
+
+      <!-- 상단 요약 -->
+      <div class="summary" aria-label="전체 요약">
+        <div class="sum-card">
+          <p class="sum-label">총 구독자 / 팔로워</p>
+          <p class="sum-value"><span id="sumSubs">0</span><span class="unit">명</span></p>
+          <p class="sum-sub" id="sumSubsSub"></p>
+        </div>
+        <div class="sum-card">
+          <p class="sum-label">이번 달 조회수</p>
+          <p class="sum-value"><span id="sumViews">0</span><span class="unit">회</span></p>
+          <p class="sum-sub" id="sumViewsSub"></p>
+        </div>
+        <div class="sum-card">
+          <p class="sum-label">이번 달 예상 수익</p>
+          <p class="sum-value"><span id="sumRevenue">0</span><span class="unit">원</span></p>
+          <p class="sum-sub" id="sumRevenueSub"></p>
+        </div>
+        <div class="sum-card">
+          <p class="sum-label">진행 중 체험단</p>
+          <p class="sum-value"><span id="sumTrials">0</span><span class="unit">건</span></p>
+          <p class="sum-sub" id="sumTrialsSub"></p>
+        </div>
+      </div>
+
+      <!-- 막대 그래프 -->
+      <section aria-label="채널별 비교 그래프">
+        <div class="sec-head">
+          <h2>채널별 비교</h2>
+          <span class="spacer"></span>
+          <div class="toggle" role="group" aria-label="그래프 기준 선택">
+            <button type="button" id="chartViewsBtn" aria-pressed="true">조회수</button>
+            <button type="button" id="chartRevenueBtn" aria-pressed="false">수익</button>
+          </div>
+        </div>
+        <div class="panel" id="chartPanel"></div>
+      </section>
+
+      <!-- 채널별 카드 -->
+      <section aria-label="채널별 현황">
+        <div class="sec-head">
+          <h2>채널별 현황</h2>
+          <span class="basis">채널명과 숫자를 눌러서 바꿀 수 있습니다</span>
+        </div>
+        <div class="channels" id="channelGrid"></div>
+      </section>
+
+      <!-- 체험단 현황 -->
+      <section aria-label="체험단 현황">
+        <div class="sec-head">
+          <h2>체험단 현황</h2>
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-primary" id="addTrialBtn">+ 체험단 추가</button>
+        </div>
+        <div class="panel">
+          <table class="trial-table">
+            <thead>
+              <tr>
+                <th scope="col">업체 / 제품</th>
+                <th scope="col">신청일</th>
+                <th scope="col">상태</th>
+                <th scope="col">마감일</th>
+                <th scope="col">보상</th>
+                <th scope="col"><span aria-hidden="true"></span></th>
+              </tr>
+            </thead>
+            <tbody id="trialBody"></tbody>
+          </table>
+          <p class="empty-note" id="trialEmpty" hidden>체험단이 없습니다. 위의 “+ 체험단 추가” 버튼을 눌러 보세요.</p>
+        </div>
+        <p class="foot-note">상태를 “완료”로 바꾸면 위의 진행 중 체험단 수에서 빠집니다. 마감일이 3일 이내면 노란색, 지났으면 빨간색으로 표시됩니다.</p>
+      </section>
+    </main>
+
+    <script>
+      "use strict";
+
+      /* ================= 샘플 데이터 ================= */
+      var SAMPLE_CHANNELS = [
+        { platform: "유튜브 1", color: "#d92d20", name: "살까체크 생활·주방",
+          subsLabel: "구독자", subs: 12400, views: 482000, uploads: 18,
+          revenue: 385000, prevRevenue: 320000 },
+        { platform: "유튜브 2", color: "#7c3aed", name: "옛날사진 복원",
+          subsLabel: "구독자", subs: 3850, views: 196500, uploads: 12,
+          revenue: 142000, prevRevenue: 158000 },
+        { platform: "유튜브 3", color: "#0e7490", name: "일상 브이로그",
+          subsLabel: "구독자", subs: 1240, views: 58300, uploads: 6,
+          revenue: 38500, prevRevenue: 29000 },
+        { platform: "네이버 클립", color: "#03a94d", name: "네이버 클립 채널",
+          subsLabel: "팔로워", subs: 6720, views: 311000, uploads: 22,
+          revenue: 96000, prevRevenue: 71000 }
+      ];
+
+      var SAMPLE_TRIALS = [
+        { company: "샘플 업체 A · 에어프라이어", applied: "2026-12-10", status: "작성중",
+          deadline: "2026-12-20", reward: "제품 제공 + 원고료 5만원" },
+        { company: "샘플 업체 B · 무선 청소기", applied: "2026-12-12", status: "선정",
+          deadline: "2026-12-27", reward: "제품 제공" },
+        { company: "샘플 업체 C · 주방 수납함", applied: "2026-12-15", status: "신청",
+          deadline: "2026-12-30", reward: "제품 제공 + 원고료 3만원" },
+        { company: "샘플 업체 D · 가습기", applied: "2026-11-28", status: "완료",
+          deadline: "2026-12-08", reward: "제품 제공 + 원고료 5만원" }
+      ];
+
+      var STATUSES = ["신청", "선정", "작성중", "완료"];
+      var STATUS_CLASS = { "신청": "st-apply", "선정": "st-picked", "작성중": "st-writing", "완료": "st-done" };
+
+      var channels = [];
+      var trials = [];
+      var chartMode = "views"; // "views" | "revenue"
+
+      /* ================= 도우미 ================= */
+      function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+      function fmt(n) { return Math.round(n).toLocaleString("ko-KR"); }
+      function fmtMan(n, unit) {
+        if (n >= 10000) {
+          var man = n / 10000;
+          var text = (Math.round(man * 10) / 10).toLocaleString("ko-KR");
+          return "약 " + text + "만" + unit;
+        }
+        return fmt(n) + unit;
+      }
+      function parseNum(value) {
+        var n = parseFloat(String(value).replace(/[^0-9.\-]/g, ""));
+        if (isNaN(n) || n < 0) return 0;
+        return n;
+      }
+      function el(id) { return document.getElementById(id); }
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function todayStr() {
+        var d = new Date();
+        var m = String(d.getMonth() + 1).padStart(2, "0");
+        var day = String(d.getDate()).padStart(2, "0");
+        return d.getFullYear() + "-" + m + "-" + day;
+      }
+      function daysUntil(dateStr) {
+        if (!dateStr) return null;
+        var parts = dateStr.split("-");
+        if (parts.length !== 3) return null;
+        var target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        var now = new Date();
+        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return Math.round((target - today) / 86400000);
+      }
+
+      /* ================= 요약 계산 ================= */
+      function updateSummary() {
+        var subs = 0, views = 0, revenue = 0, prevRevenue = 0, uploads = 0;
+        channels.forEach(function (c) {
+          subs += c.subs; views += c.views; revenue += c.revenue;
+          prevRevenue += c.prevRevenue; uploads += c.uploads;
+        });
+
+        el("sumSubs").textContent = fmt(subs);
+        el("sumSubsSub").textContent = "유튜브 3개 + 네이버 클립 합계";
+        el("sumViews").textContent = fmt(views);
+        el("sumViewsSub").textContent = fmtMan(views, " 회") + " · 업로드 " + fmt(uploads) + "개";
+        el("sumRevenue").textContent = fmt(revenue);
+        if (prevRevenue > 0) {
+          var diff = revenue - prevRevenue;
+          var pct = Math.abs(diff / prevRevenue * 100).toFixed(1);
+          el("sumRevenueSub").textContent =
+            fmtMan(revenue, " 원") + " · 전월보다 " + (diff >= 0 ? "▲ " : "▼ ") + pct + "%";
+        } else {
+          el("sumRevenueSub").textContent = fmtMan(revenue, " 원");
+        }
+
+        var counts = { "신청": 0, "선정": 0, "작성중": 0, "완료": 0 };
+        var nearest = null;
+        trials.forEach(function (t) {
+          if (counts.hasOwnProperty(t.status)) counts[t.status]++;
+          if (t.status !== "완료" && t.deadline) {
+            var d = daysUntil(t.deadline);
+            if (d !== null && (nearest === null || d < nearest)) nearest = d;
+          }
+        });
+        var ongoing = counts["신청"] + counts["선정"] + counts["작성중"];
+        el("sumTrials").textContent = fmt(ongoing);
+        var sub = "신청 " + counts["신청"] + " · 선정 " + counts["선정"] +
+                  " · 작성중 " + counts["작성중"] + " · 완료 " + counts["완료"];
+        if (nearest !== null) {
+          sub += nearest < 0 ? " · 마감 지난 건 있음"
+               : nearest === 0 ? " · 오늘 마감 있음"
+               : " · 가장 가까운 마감 D-" + nearest;
+        }
+        el("sumTrialsSub").textContent = sub;
+      }
+
+      /* ================= 막대 그래프 ================= */
+      function renderChart() {
+        var max = 0;
+        channels.forEach(function (c) { if (c[chartMode] > max) max = c[chartMode]; });
+        var unit = chartMode === "views" ? "회" : "원";
+        var html = "";
+        channels.forEach(function (c) {
+          var v = c[chartMode];
+          var pct = max > 0 ? Math.max(v / max * 100, v > 0 ? 2 : 0) : 0;
+          html +=
+            '<div class="bar-row">' +
+              '<div class="bar-name" title="' + esc(c.name) + '">' + esc(c.platform) + " · " + esc(c.name) + "</div>" +
+              '<div class="bar-track"><div class="bar-fill" style="width:' + pct.toFixed(1) +
+                "%;background:" + c.color + '"></div></div>' +
+              '<div class="bar-value">' + fmt(v) + unit + "</div>" +
+            "</div>";
+        });
+        el("chartPanel").innerHTML = html;
+        el("chartViewsBtn").setAttribute("aria-pressed", chartMode === "views" ? "true" : "false");
+        el("chartRevenueBtn").setAttribute("aria-pressed", chartMode === "revenue" ? "true" : "false");
+      }
+
+      /* ================= 채널 카드 ================= */
+      function momHtml(c) {
+        if (c.prevRevenue <= 0) return '<span class="mom flat">전월 수익 없음</span>';
+        var diff = c.revenue - c.prevRevenue;
+        var pct = Math.abs(diff / c.prevRevenue * 100).toFixed(1);
+        if (diff > 0) return '<span class="mom up">전월 대비 ▲ ' + pct + "%</span>";
+        if (diff < 0) return '<span class="mom down">전월 대비 ▼ ' + pct + "%</span>";
+        return '<span class="mom flat">전월과 같음</span>';
+      }
+
+      function fieldHtml(idx, key, label, value) {
+        return '<div class="field"><label for="f-' + idx + "-" + key + '">' + label + "</label>" +
+          '<input id="f-' + idx + "-" + key + '" type="number" inputmode="numeric" min="0" step="any" ' +
+          'data-idx="' + idx + '" data-key="' + key + '" value="' + value + '"></div>';
+      }
+
+      function renderChannels() {
+        var html = "";
+        channels.forEach(function (c, i) {
+          html +=
+            '<article class="chan" style="--chan-color:' + c.color + '">' +
+              '<div class="chan-head">' +
+                '<span class="platform">' + esc(c.platform) + "</span>" +
+                '<input class="chan-name" type="text" data-name-idx="' + i + '" value="' + esc(c.name) +
+                  '" aria-label="' + esc(c.platform) + ' 채널명">' +
+                '<span data-mom="' + i + '">' + momHtml(c) + "</span>" +
+              "</div>" +
+              '<div class="fields">' +
+                fieldHtml(i, "subs", c.subsLabel + " (명)", c.subs) +
+                fieldHtml(i, "views", "이번 달 조회수 (회)", c.views) +
+                fieldHtml(i, "uploads", "이번 달 업로드 (개)", c.uploads) +
+                fieldHtml(i, "revenue", "이번 달 수익 (원)", c.revenue) +
+                fieldHtml(i, "prevRevenue", "전월 수익 (원)", c.prevRevenue) +
+              "</div>" +
+              '<p class="chan-foot" data-foot="' + i + '"></p>' +
+            "</article>";
+        });
+        el("channelGrid").innerHTML = html;
+        channels.forEach(function (c, i) { updateChanFoot(i); });
+
+        // 숫자 입력 -> 즉시 재계산
+        var inputs = el("channelGrid").querySelectorAll("input[data-key]");
+        inputs.forEach(function (input) {
+          input.addEventListener("input", function () {
+            var idx = Number(input.getAttribute("data-idx"));
+            var key = input.getAttribute("data-key");
+            channels[idx][key] = parseNum(input.value);
+            refreshDerived(idx);
+          });
+          input.addEventListener("blur", function () {
+            // 입력이 끝나면 숫자를 깔끔하게 정리
+            input.value = channels[Number(input.getAttribute("data-idx"))][input.getAttribute("data-key")];
+          });
+        });
+        var nameInputs = el("channelGrid").querySelectorAll("input[data-name-idx]");
+        nameInputs.forEach(function (input) {
+          input.addEventListener("input", function () {
+            channels[Number(input.getAttribute("data-name-idx"))].name = input.value;
+            renderChart();
+          });
+        });
+      }
+
+      function updateChanFoot(i) {
+        var c = channels[i];
+        var foot = document.querySelector('[data-foot="' + i + '"]');
+        if (!foot) return;
+        var perUpload = c.uploads > 0 ? Math.round(c.views / c.uploads) : 0;
+        foot.textContent = "업로드 1개당 평균 조회수 " + fmt(perUpload) + "회 · 수익 " + fmtMan(c.revenue, " 원");
+      }
+
+      function refreshDerived(changedIdx) {
+        updateSummary();
+        renderChart();
+        if (typeof changedIdx === "number") {
+          var momSlot = document.querySelector('[data-mom="' + changedIdx + '"]');
+          if (momSlot) momSlot.innerHTML = momHtml(channels[changedIdx]);
+          updateChanFoot(changedIdx);
+        }
+      }
+
+      /* ================= 체험단 표 ================= */
+      function ddayHtml(t) {
+        if (t.status === "완료") return '<span class="dday done">완료</span>';
+        var d = daysUntil(t.deadline);
+        if (d === null) return "";
+        if (d < 0) return '<span class="dday over">마감 ' + Math.abs(d) + "일 지남</span>";
+        if (d === 0) return '<span class="dday soon">오늘 마감</span>';
+        if (d <= 3) return '<span class="dday soon">D-' + d + " 임박</span>";
+        return '<span class="dday">D-' + d + "</span>";
+      }
+
+      function renderTrials() {
+        var html = "";
+        trials.forEach(function (t, i) {
+          var options = STATUSES.map(function (s) {
+            return '<option value="' + s + '"' + (s === t.status ? " selected" : "") + ">" + s + "</option>";
+          }).join("");
+          html +=
+            "<tr>" +
+              '<td data-label="업체/제품"><input type="text" data-t="' + i + '" data-k="company" value="' +
+                esc(t.company) + '" aria-label="업체 또는 제품"></td>' +
+              '<td data-label="신청일"><input type="date" data-t="' + i + '" data-k="applied" value="' +
+                esc(t.applied) + '" aria-label="신청일"></td>' +
+              '<td data-label="상태"><select data-t="' + i + '" data-k="status" class="' +
+                STATUS_CLASS[t.status] + '" aria-label="상태">' + options + "</select></td>" +
+              '<td data-label="마감일" class="deadline-cell"><input type="date" data-t="' + i +
+                '" data-k="deadline" value="' + esc(t.deadline) + '" aria-label="마감일">' +
+                '<span data-dday="' + i + '">' + ddayHtml(t) + "</span></td>" +
+              '<td data-label="보상"><input type="text" data-t="' + i + '" data-k="reward" value="' +
+                esc(t.reward) + '" aria-label="보상"></td>' +
+              '<td class="cell-del"><button type="button" class="del-btn" data-del="' + i +
+                '" aria-label="이 체험단 삭제">삭제</button></td>' +
+            "</tr>";
+        });
+        el("trialBody").innerHTML = html;
+        el("trialEmpty").hidden = trials.length > 0;
+
+        el("trialBody").querySelectorAll("[data-t]").forEach(function (input) {
+          input.addEventListener("input", function () { onTrialEdit(input); });
+          input.addEventListener("change", function () { onTrialEdit(input); });
+        });
+        el("trialBody").querySelectorAll("[data-del]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            trials.splice(Number(btn.getAttribute("data-del")), 1);
+            renderTrials();
+            updateSummary();
+          });
+        });
+      }
+
+      function onTrialEdit(input) {
+        var i = Number(input.getAttribute("data-t"));
+        var k = input.getAttribute("data-k");
+        if (!trials[i]) return;
+        trials[i][k] = input.value;
+        if (k === "status") input.className = STATUS_CLASS[input.value] || "";
+        var slot = document.querySelector('[data-dday="' + i + '"]');
+        if (slot) slot.innerHTML = ddayHtml(trials[i]);
+        updateSummary();
+      }
+
+      /* ================= 시작 / 버튼 ================= */
+      function resetAll() {
+        channels = clone(SAMPLE_CHANNELS);
+        trials = clone(SAMPLE_TRIALS);
+        chartMode = "views";
+        renderChannels();
+        renderTrials();
+        renderChart();
+        updateSummary();
+      }
+
+      el("chartViewsBtn").addEventListener("click", function () {
+        chartMode = "views"; renderChart();
+      });
+      el("chartRevenueBtn").addEventListener("click", function () {
+        chartMode = "revenue"; renderChart();
+      });
+      el("addTrialBtn").addEventListener("click", function () {
+        trials.unshift({
+          company: "", applied: todayStr(), status: "신청",
+          deadline: todayStr(), reward: ""
+        });
+        renderTrials();
+        updateSummary();
+        var first = el("trialBody").querySelector('input[data-k="company"]');
+        if (first) first.focus();
+      });
+      el("resetBtn").addEventListener("click", resetAll);
+
+      resetAll();
+    </script>
+  </body>
+</html>
