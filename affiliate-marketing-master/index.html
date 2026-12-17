@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>제휴마케팅 마스터</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#111318;--panel:#1a1d24;--panel2:#22262f;--line:#343a47;--text:#f2f4f8;--muted:#a7aebd;--accent:#21c48d;--accent2:#3b82f6;--warn:#ffb020}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);font-size:17px;line-height:1.55}
+header{padding:20px 22px 8px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+h1{margin:0;font-size:30px}
+.sub{color:var(--muted);margin-top:4px}
+.layout{display:grid;grid-template-columns:390px 1fr;gap:18px;padding:16px 22px 30px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.panel h2{margin:0 0 14px;font-size:21px}
+label{display:block;font-weight:700;margin:16px 0 7px}
+input[type=text],input[type=url],textarea{width:100%;background:#10131a;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:13px 14px;font-size:17px;font-family:inherit}
+textarea{min-height:104px;resize:vertical}
+textarea.small{min-height:76px}
+button{border:0;border-radius:12px;padding:13px 16px;font-size:17px;font-weight:800;cursor:pointer;background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+button:hover{filter:brightness(1.12)}
+button.primary{background:var(--accent);color:#06251a;border-color:transparent;width:100%;font-size:19px;padding:16px;margin-top:18px}
+button.blue{background:var(--accent2);color:#fff;border-color:transparent}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.channel{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.channel button{border-radius:0;border:0;background:#10131a;color:var(--muted)}
+.channel button.on{background:#e8ebf1;color:#14161c}
+.images{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+.images figure{margin:0;position:relative}
+.images img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.images figcaption{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.del{position:absolute;top:4px;right:4px;padding:2px 8px;font-size:14px;background:rgba(0,0,0,.65)}
+.step{margin-bottom:18px}
+.stepHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{background:var(--accent);color:#06251a;border-radius:999px;padding:3px 12px;font-weight:900;font-size:14px}
+.hint{color:var(--muted);font-size:15px}
+.titles{display:grid;gap:9px;margin-top:12px}
+.titleBtn{text-align:left;font-weight:600;background:#10131a}
+.titleBtn.on{outline:3px solid var(--accent);background:#15352a}
+.titleBtn small{color:var(--accent);font-weight:900;margin-right:8px}
+.out{white-space:pre-wrap;background:#10131a;border:1px solid var(--line);border-radius:12px;padding:15px;min-height:72px;margin-top:10px}
+.copyRow{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+.empty{color:var(--muted);text-align:center;padding:42px 16px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:#e8ebf1;color:#14161c;padding:13px 22px;border-radius:999px;font-weight:900;transition:.25s;z-index:9}
+.toast.show{transform:translateX(-50%) translateY(0)}
+@media(max-width:900px){.layout{grid-template-columns:1fr;padding:12px}header{padding:16px 12px 4px}.images{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>제휴마케팅 마스터</h1>
+    <div class="sub">제품 정보를 입력하고 제목부터 게시 문구까지 한 번에 만드세요.</div>
+  </div>
+  <div class="row" style="min-width:280px">
+    <button id="sampleBtn" type="button">샘플 채우기</button>
+    <button id="resetBtn" type="button">초기화</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="panel">
+    <h2>제품 정보 입력</h2>
+    <div class="row">
+      <button id="importBtn" type="button">프로젝트 불러오기</button>
+      <button id="exportBtn" type="button">프로젝트 저장하기</button>
+    </div>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+    <div class="hint" style="margin-top:8px">저장은 JSON 파일로 내려받고, 이 브라우저에도 함께 보관합니다.</div>
+
+    <label for="naverLink">네이버 브랜드커넥트 링크</label>
+    <input id="naverLink" type="url" placeholder="네이버 쇼핑 커넥트 링크 붙여넣기">
+    <label for="coupangLink">쿠팡 파트너스 링크</label>
+    <input id="coupangLink" type="url" placeholder="쿠팡 파트너스 링크 붙여넣기">
+
+    <label>제휴 채널</label>
+    <div class="channel">
+      <button id="chNaver" type="button" class="on">네이버 쇼핑</button>
+      <button id="chCoupang" type="button">쿠팡 파트너스</button>
+    </div>
+
+    <label for="product">제품명</label>
+    <input id="product" type="text" placeholder="예: 대용량 에어프라이어">
+    <label for="intro">상품 소개 및 소구 포인트</label>
+    <textarea id="intro" placeholder="한 줄에 하나씩 적으면 더 잘 정리됩니다.&#10;예: 5.5L 대용량이라 가족 요리 가능&#10;바스켓 분리 세척 가능&#10;자리 차지 확인 필요"></textarea>
+
+    <label>이미지 (<span id="imgCount">0</span>/10)</label>
+    <div class="row">
+      <button id="imgBtn" type="button">이미지 업로드</button>
+      <button id="imgClear" type="button">이미지 비우기</button>
+    </div>
+    <input id="imgFile" type="file" accept="image/*" multiple hidden>
+    <div id="images" class="images"></div>
+
+    <button id="startBtn" class="primary" type="button">1단계: 제목 분석하기</button>
+  </aside>
+
+  <main>
+    <section class="panel step" id="step1">
+      <div class="stepHead"><h2><span class="badge">1단계</span> 제목 후보</h2><button data-copy="titlesOut" type="button">제목 전체 복사</button></div>
+      <div class="hint">마음에 드는 제목을 눌러 선택하세요.</div>
+      <div id="titles" class="titles"><div class="empty">왼쪽에 제품 정보를 입력하고 ‘제목 분석하기’를 눌러 주세요.</div></div>
+      <div id="titlesOut" class="out" hidden></div>
+    </section>
+
+    <section class="panel step">
+      <div class="stepHead"><h2><span class="badge">2단계</span> 소구 포인트 정리</h2><button id="makePoints" class="blue" type="button">정리하기</button></div>
+      <label for="pros">장점</label><textarea id="pros" class="small" placeholder="장점이 자동으로 정리됩니다. 직접 고쳐도 됩니다."></textarea>
+      <label for="cons">단점·아쉬운 점</label><textarea id="cons" class="small" placeholder="솔직한 단점을 적으면 신뢰도가 올라갑니다."></textarea>
+      <label for="checks">구매 전 체크포인트</label><textarea id="checks" class="small" placeholder="사기 전에 확인할 것"></textarea>
+      <div class="copyRow"><button data-copy="pointsOut" type="button">소구 포인트 복사</button></div>
+      <div id="pointsOut" class="out">아직 정리 전입니다.</div>
+    </section>
+
+    <section class="panel step">
+      <div class="stepHead"><h2><span class="badge">3단계</span> 쇼츠 대본·자막</h2><button id="makeScript" class="blue" type="button">대본 만들기</button></div>
+      <div class="hint">약 20초 분량으로 만듭니다.</div>
+      <div id="scriptOut" class="out">아직 대본을 만들지 않았습니다.</div>
+      <div class="copyRow"><button data-copy="scriptOut" type="button">대본 복사</button><button data-copy="captionOut" type="button">자막만 복사</button></div>
+      <label>자막 문장</label>
+      <div id="captionOut" class="out">-</div>
+    </section>
+
+    <section class="panel step">
+      <div class="stepHead"><h2><span class="badge">4단계</span> 게시 문구</h2><button id="makePost" class="blue" type="button">게시 문구 만들기</button></div>
+      <label>네이버 클립용 (해시태그 5개)</label>
+      <div id="clipOut" class="out">아직 만들지 않았습니다.</div>
+      <div class="copyRow"><button data-copy="clipOut" type="button">클립용 복사</button></div>
+      <label>유튜브 쇼츠용 (해시태그 10개)</label>
+      <div id="ytOut" class="out">아직 만들지 않았습니다.</div>
+      <div class="copyRow">
+        <button data-copy="ytOut" type="button">유튜브용 복사</button>
+        <button id="copyAll" class="blue" type="button">전체 결과 복사</button>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast">복사 완료</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let channel="naver", selectedTitle="", titles=[], images=[];
+
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600);}
+async function copyText(text){
+  try{await navigator.clipboard.writeText(text);}
+  catch(e){const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();}
+  toast("복사 완료");
+}
+document.querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",()=>copyText($(b.dataset.copy).textContent.trim())));
+
+function setChannel(c){
+  channel=c;
+  $("chNaver").classList.toggle("on",c==="naver");
+  $("chCoupang").classList.toggle("on",c==="coupang");
+}
+$("chNaver").onclick=()=>setChannel("naver");
+$("chCoupang").onclick=()=>setChannel("coupang");
+
+function lines(s){return s.split(/\n|·|,/).map(x=>x.trim()).filter(Boolean);}
+function productName(){return $("product").value.trim()||"이 제품";}
+function points(){return lines($("intro").value);}
+function shortPoint(i){const p=points();return p[i%p.length]||"핵심 기능";}
+
+function makeTitles(){
+  const name=productName(), p1=shortPoint(0), p2=shortPoint(1);
+  const raw=[
+    ["후킹형",name+", 사기 전에 이거 모르면 손해입니다"],
+    ["질문형",name+", 정말 매일 쓰게 될까요?"],
+    ["숫자형",name+" 구매 전 체크 3가지"],
+    ["비교형","싼 거 살까, "+name+" 살까? 핵심만 비교"],
+    ["후회방지형",name+" 사고 후회하기 전에 확인하세요"],
+    ["장점형",p1+" — "+name+"의 진짜 장점"],
+    ["단점형",name+", 장점만 보지 말고 단점도 보세요"],
+    ["상황형","이런 분께는 "+name+"가 딱 맞습니다"],
+    ["궁금증형",p2+", 직접 확인해 봤습니다"],
+    ["결론형",name+", 살까 말까? 결론부터 말씀드립니다"]
+  ];
+  titles=raw.map(x=>({type:x[0],text:x[1]}));
+  selectedTitle=titles[2].text;
+  renderTitles();
+  makePoints(); makeScript(); makePost();
+  toast("제목 후보 10개를 만들었습니다");
+  $("step1").scrollIntoView({behavior:"smooth"});
+}
+function renderTitles(){
+  const box=$("titles"); box.innerHTML="";
+  titles.forEach(t=>{
+    const b=document.createElement("button"); b.type="button";
+    b.className="titleBtn"+(t.text===selectedTitle?" on":"");
+    b.innerHTML="<small>"+t.type+"</small>";
+    b.appendChild(document.createTextNode(t.text));
+    b.onclick=()=>{selectedTitle=t.text;renderTitles();makeScript();makePost();};
+    box.appendChild(b);
+  });
+  $("titlesOut").textContent=titles.map((t,i)=>(i+1)+". ["+t.type+"] "+t.text).join("\n");
+}
+$("startBtn").onclick=makeTitles;
+
+function makePoints(){
+  const p=points();
+  const pros=p.filter(x=>!/필요|확인|단점|아쉬|주의|크기|자리|소음|가격/.test(x));
+  const cons=p.filter(x=>/단점|아쉬|주의|소음|가격|무겁|크다/.test(x));
+  const checks=p.filter(x=>/필요|확인|자리|크기|공간|호환|설치/.test(x));
+  if(!$("pros").value||$("pros").dataset.auto==="1"){$("pros").value=(pros.length?pros:p.slice(0,3)).map(x=>"• "+x).join("\n")||"• 핵심 기능을 한 번에 해결";$("pros").dataset.auto="1";}
+  if(!$("cons").value||$("cons").dataset.auto==="1"){$("cons").value=(cons.length?cons:["• 사용 환경에 따라 만족도가 다를 수 있음"]).map(x=>"• "+x).join("\n");$("cons").dataset.auto="1";}
+  if(!$("checks").value||$("checks").dataset.auto==="1"){
+    const base=checks.length?checks:["놓을 공간과 크기","사용 빈도","A/S와 교환 조건"];
+    $("checks").value=base.map((x,i)=>(i+1)+". "+x).join("\n");$("checks").dataset.auto="1";
+  }
+  $("pointsOut").textContent="["+productName()+" 소구 포인트]\n\n장점\n"+$("pros").value+"\n\n단점·아쉬운 점\n"+$("cons").value+"\n\n구매 전 체크포인트\n"+$("checks").value;
+}
+$("makePoints").onclick=()=>{makePoints();toast("소구 포인트를 정리했습니다");};
+["pros","cons","checks"].forEach(id=>$(id).addEventListener("input",e=>{e.target.dataset.auto="";makePoints();}));
+
+function cleanList(s){return lines(s.replace(/[•\d.]/g," ")).filter(x=>x.length>1);}
+function makeScript(){
+  const pros=cleanList($("pros").value), checks=cleanList($("checks").value);
+  const title=selectedTitle||productName()+", 살까 말까?";
+  const script=[
+    title,
+    "장점은 "+(pros[0]||shortPoint(0))+"입니다.",
+    (pros[1]?pros[1]+"도 좋습니다.":"일상에서 자주 쓰기 좋습니다."),
+    "다만 사기 전에 "+(checks[0]||"놓을 공간")+"부터 확인하세요.",
+    "조건이 맞으면 추천, 아니면 한 번 더 고민해 보세요."
+  ];
+  $("scriptOut").textContent=script.map((s,i)=>"["+(i*4)+"~"+((i+1)*4)+"초] "+s).join("\n");
+  $("captionOut").textContent=script.join("\n");
+}
+$("makeScript").onclick=()=>{makePoints();makeScript();toast("대본을 만들었습니다");};
+
+function disclosure(){
+  return channel==="naver"
+    ? "이 포스팅은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다."
+    : "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
+}
+function affiliateLink(){return (channel==="naver"?$("naverLink").value:$("coupangLink").value).trim();}
+function hashtags(n){
+  const base=[productName().replace(/\s+/g,""),"살까체크","구매전체크","생활꿀팁","쇼츠추천","제품리뷰","장단점","추천템","일상템","쇼핑팁"];
+  return [...new Set(base)].slice(0,n).map(x=>"#"+x).join(" ");
+}
+function makePost(){
+  makePoints();
+  const title=selectedTitle||productName()+", 살까 말까?";
+  const link=affiliateLink();
+  const body=title+"\n\n"+disclosure()+"\n\n"+$("pointsOut").textContent+(link?"\n\n제품 보러 가기\n"+link:"\n\n제품 링크를 입력하면 여기에 자동으로 들어갑니다.");
+  $("clipOut").textContent=body+"\n\n"+hashtags(5);
+  $("ytOut").textContent=body+"\n\n"+hashtags(10);
+}
+$("makePost").onclick=()=>{makeScript();makePost();toast("게시 문구를 만들었습니다");};
+$("copyAll").onclick=()=>{
+  makePoints();makeScript();makePost();
+  copyText("선택 제목: "+(selectedTitle||"-")+"\n\n"+$("titlesOut").textContent+"\n\n"+$("pointsOut").textContent+"\n\n[쇼츠 대본]\n"+$("scriptOut").textContent+"\n\n[클립용]\n"+$("clipOut").textContent+"\n\n[유튜브용]\n"+$("ytOut").textContent);
+};
+
+/* 이미지 */
+$("imgBtn").onclick=()=>$("imgFile").click();
+$("imgFile").addEventListener("change",e=>{
+  [...e.target.files].slice(0,10-images.length).forEach(f=>{
+    const r=new FileReader();
+    r.onload=()=>{images.push({name:f.name,src:r.result});renderImages();};
+    r.readAsDataURL(f);
+  });
+  e.target.value="";
+});
+function renderImages(){
+  $("imgCount").textContent=images.length;
+  const box=$("images");box.innerHTML="";
+  images.forEach((im,i)=>{
+    const fig=document.createElement("figure");
+    const img=document.createElement("img");img.src=im.src;img.alt=im.name;
+    const cap=document.createElement("figcaption");cap.textContent=(i+1)+". "+im.name;
+    const del=document.createElement("button");del.type="button";del.className="del";del.textContent="×";
+    del.onclick=()=>{images.splice(i,1);renderImages();};
+    fig.append(img,cap,del);box.appendChild(fig);
+  });
+}
+$("imgClear").onclick=()=>{images=[];renderImages();};
+
+/* 프로젝트 저장/불러오기 */
+function projectData(){
+  return {version:1,channel,naverLink:$("naverLink").value,coupangLink:$("coupangLink").value,
+    product:$("product").value,intro:$("intro").value,pros:$("pros").value,cons:$("cons").value,
+    checks:$("checks").value,selectedTitle,titles,images};
+}
+function applyProject(d){
+  setChannel(d.channel==="coupang"?"coupang":"naver");
+  $("naverLink").value=d.naverLink||"";$("coupangLink").value=d.coupangLink||"";
+  $("product").value=d.product||"";$("intro").value=d.intro||"";
+  $("pros").value=d.pros||"";$("cons").value=d.cons||"";$("checks").value=d.checks||"";
+  titles=Array.isArray(d.titles)?d.titles:[];selectedTitle=d.selectedTitle||"";
+  images=Array.isArray(d.images)?d.images.slice(0,10):[];
+  renderImages(); if(titles.length)renderTitles();
+  makePoints();makeScript();makePost();
+}
+$("exportBtn").onclick=()=>{
+  const data=projectData();
+  try{localStorage.setItem("affiliate-master",JSON.stringify(data));}catch(e){}
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download=(productName().replace(/\s+/g,"-")||"제휴마케팅")+"-프로젝트.json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast("프로젝트를 저장했습니다");
+};
+$("importBtn").onclick=()=>$("importFile").click();
+$("importFile").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{applyProject(JSON.parse(r.result));toast("프로젝트를 불러왔습니다");}catch(err){toast("파일을 읽지 못했습니다");}};
+  r.readAsText(f); e.target.value="";
+});
+try{const saved=localStorage.getItem("affiliate-master"); if(saved)applyProject(JSON.parse(saved));}catch(e){}
+
+$("sampleBtn").onclick=()=>{
+  $("product").value="대용량 에어프라이어";
+  $("intro").value="5.5L 대용량이라 가족 요리 가능\n바스켓 분리 세척 가능\n조작이 간단해 초보도 쉬움\n놓을 공간 확인 필요\n소음은 있는 편";
+  $("pros").value="";$("cons").value="";$("checks").value="";
+  makeTitles();
+};
+$("resetBtn").onclick=()=>{
+  ["naverLink","coupangLink","product","intro","pros","cons","checks"].forEach(id=>$(id).value="");
+  titles=[];selectedTitle="";images=[];renderImages();
+  $("titles").innerHTML='<div class="empty">왼쪽에 제품 정보를 입력하고 ‘제목 분석하기’를 눌러 주세요.</div>';
+  $("pointsOut").textContent="아직 정리 전입니다.";
+  $("scriptOut").textContent="아직 대본을 만들지 않았습니다.";
+  $("captionOut").textContent="-";
+  $("clipOut").textContent="아직 만들지 않았습니다.";
+  $("ytOut").textContent="아직 만들지 않았습니다.";
+  try{localStorage.removeItem("affiliate-master");}catch(e){}
+  toast("초기화했습니다");
+};
+</script>
+</body>
+</html>
