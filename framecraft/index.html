@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FrameCraft - 코딩 없이 웹 제작 도구</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f3f4f6;color:#111827}
+button,input,textarea,select{font:inherit}button{cursor:pointer}
+.top{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;gap:18px;padding:10px 18px;flex-wrap:wrap}
+.logo{font-size:24px;font-weight:900}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:auto}
+.tab{border:0;background:transparent;padding:11px 16px;font-weight:700;border-bottom:3px solid transparent}
+.tab.on{color:#2563eb;border-color:#2563eb}
+.btn{border:1px solid #d1d5db;background:#fff;border-radius:10px;padding:11px 16px;font-weight:800}
+.btn.primary{background:#111827;color:#fff;border-color:#111827}.btn.blue{background:#2563eb;color:#fff;border-color:#2563eb}
+.wrap{max-width:1180px;margin:auto;padding:28px 18px 60px}
+.hero h1{font-size:clamp(30px,5vw,52px);line-height:1.15;margin:10px 0}.hero p{color:#4b5563;font-size:18px;line-height:1.6}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:20px;padding:24px;margin-top:22px;box-shadow:0 8px 30px rgba(0,0,0,.05)}
+label{display:block;font-weight:900;margin:18px 0 8px}input[type=text],textarea,select{width:100%;border:1px solid #d1d5db;border-radius:12px;padding:14px;background:#fff}
+textarea{min-height:110px;resize:vertical}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chip{border:1px solid #d1d5db;background:#f9fafb;border-radius:999px;padding:8px 12px;font-weight:700}
+.choice{border:2px solid #e5e7eb;border-radius:16px;padding:18px;background:#fff;text-align:left}.choice.on{border-color:#2563eb;background:#eff6ff}
+.choice b{font-size:19px}.choice span{display:block;color:#6b7280;margin-top:8px;line-height:1.5}
+.drop{border:2px dashed #93c5fd;border-radius:16px;padding:24px;text-align:center;background:#eff6ff}
+.drop img{max-width:100%;max-height:220px;border-radius:12px}
+.big{width:100%;padding:17px;font-size:19px;margin-top:22px}
+.hidden{display:none!important}
+/* editor */
+.editor{display:grid;grid-template-columns:270px 1fr 300px;gap:14px;padding:14px;align-items:start}
+.panel{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:16px;position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}
+.panel h3{margin:4px 0 12px}.module{width:100%;text-align:left;border:1px solid #e5e7eb;background:#fff;border-radius:12px;padding:12px;margin:7px 0;font-weight:800}
+.module span{display:block;color:#6b7280;font-weight:500;font-size:13px;margin-top:4px;line-height:1.4}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.canvasWrap{background:#e5e7eb;border-radius:18px;padding:18px;overflow:auto}
+.canvas{background:#fff;margin:auto;transition:width .25s;box-shadow:0 10px 35px rgba(0,0,0,.12);overflow:hidden}
+.canvas.desktop{width:100%}.canvas.tablet{width:min(768px,100%)}.canvas.mobile{width:min(390px,100%)}
+.sec{position:relative;padding:34px 6%;border-bottom:1px solid rgba(0,0,0,.06)}
+.sec.selected{outline:3px solid #2563eb;outline-offset:-3px}
+.secTools{position:absolute;top:8px;right:8px;display:none;gap:5px;z-index:5}
+.sec.selected .secTools,.sec:hover .secTools{display:flex}
+.secTools button{border:0;border-radius:8px;padding:7px 9px;background:#111827;color:#fff;font-weight:800}
+.sec h2{font-size:clamp(26px,4vw,44px);line-height:1.2;margin:8px 0}.sec p{line-height:1.65;color:inherit;opacity:.82}
+.eyebrow{font-weight:900;letter-spacing:.04em;text-transform:uppercase;font-size:13px}
+.cta{display:inline-block;border:0;border-radius:999px;padding:13px 22px;color:#fff;font-weight:900;margin:8px 8px 0 0}
+.items{display:grid;gap:14px;margin-top:22px}.cols2{grid-template-columns:repeat(2,1fr)}.cols3{grid-template-columns:repeat(3,1fr)}.cols4{grid-template-columns:repeat(4,1fr)}
+.item{background:rgba(255,255,255,.72);border:1px solid rgba(0,0,0,.08);border-radius:16px;padding:18px;color:#111827}
+.item b{font-size:18px}.item p{margin:8px 0 0}
+.ph{height:190px;border-radius:18px;background:linear-gradient(135deg,#93c5fd,#f9a8d4 55%,#fde68a);display:flex;align-items:center;justify-content:center;font-weight:900;color:#374151;margin-top:18px}
+.navsec{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:18px;padding-bottom:18px}
+.navsec nav{display:flex;gap:18px;flex-wrap:wrap;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat b{font-size:34px;display:block}
+.palette{display:flex;gap:8px;flex-wrap:wrap}.sw{width:36px;height:36px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #d1d5db}
+.theme{width:100%;text-align:left;border:1px solid #e5e7eb;background:#fff;border-radius:12px;padding:12px;margin:7px 0;font-weight:800}
+.dots span{display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:5px;border:1px solid #ddd}
+.template{border:1px solid #e5e7eb;border-radius:18px;overflow:hidden;background:#fff}.template .ph{margin:0;border-radius:0;height:160px}.template div{padding:18px}
+pre{white-space:pre-wrap;background:#111827;color:#f9fafb;border-radius:16px;padding:20px;line-height:1.65}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:13px 20px;border-radius:999px;font-weight:900;z-index:99;display:none}
+@media(max-width:1000px){.editor{grid-template-columns:1fr}.panel{position:static;max-height:none}.grid2,.grid3{grid-template-columns:1fr}.items,.stats{grid-template-columns:1fr!important}.top{gap:8px}.tabs{order:3;width:100%}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">FrameCraft</div>
+  <nav class="tabs">
+    <button class="tab on" data-tab="start">새로 시작</button>
+    <button class="tab" data-tab="edit">레이아웃 편집</button>
+    <button class="tab" data-tab="template">템플릿</button>
+    <button class="tab" data-tab="prompt">프롬프트</button>
+  </nav>
+  <button class="btn" id="saveProject">프로젝트 저장</button>
+  <button class="btn primary" id="exportBtn">내보내기</button>
+</header>
+
+<main id="view-start" class="wrap">
+  <section class="hero">
+    <h1>주제와 형식, 참고 레퍼런스로 맞춤<br>레이아웃을 바로 설계합니다</h1>
+    <p>주제를 입력하면 섹션 구조와 실제 문구를 만들고, 원하는 참고 이미지를 올리면 분위기를 반영한 시작 화면을 준비합니다.</p>
+  </section>
+  <section class="card">
+    <label>1. 만들고 싶은 주제 입력</label>
+    <textarea id="topic" placeholder="예: 바이브코딩으로 자동화와 랜딩페이지를 만드는 4주 과정 소개 페이지"></textarea>
+    <div class="chips" id="examples"></div>
+    <div class="grid2">
+      <div><label>브랜드·기관명 (선택)</label><input type="text" id="brand" placeholder="비워두면 주제에 맞게 추천"></div>
+      <div><label>주요 타깃 고객 (선택)</label><input type="text" id="target" placeholder="예: 입문자, 직장인, B2B 담당자"></div>
+    </div>
+    <label>2. 페이지 형식 선택</label>
+    <div class="grid3" id="formats"></div>
+    <label>3. 참고 레퍼런스 이미지 &amp; 원하는 분위기 (선택)</label>
+    <div class="grid2">
+      <div class="drop" id="drop">
+        <b>참고할 페이지 스크린샷 첨부</b><p>클릭 또는 드래그 · PNG, JPG, WebP</p>
+        <input type="file" id="refFile" accept="image/*" class="hidden">
+        <div id="refPreview"></div>
+      </div>
+      <div>
+        <textarea id="mood" placeholder="예: 여백이 넉넉한 미니멀 스타일, 신뢰감 있는 네이비 포인트 컬러"></textarea>
+        <div class="chips" id="moods"></div>
+      </div>
+    </div>
+    <button class="btn blue big" id="generate">AI 추천 레이아웃 &amp; 내용 만들기 →</button>
+  </section>
+</main>
+
+<main id="view-edit" class="hidden">
+  <div class="editor">
+    <aside class="panel">
+      <h3>모듈 추가</h3>
+      <input type="text" id="moduleSearch" placeholder="모듈 검색">
+      <div id="moduleList"></div>
+      <h3 style="margin-top:24px">테마 커스텀</h3>
+      <div id="themes"></div>
+    </aside>
+    <section>
+      <div class="toolbar">
+        <button class="btn device on" data-device="desktop">데스크톱</button>
+        <button class="btn device" data-device="tablet">태블릿</button>
+        <button class="btn device" data-device="mobile">모바일</button>
+        <button class="btn" id="loadProjectBtn">프로젝트 불러오기</button>
+        <input type="file" id="projectFile" accept=".json,application/json" class="hidden">
+        <button class="btn" id="resetBtn">초기화</button>
+      </div>
+      <div class="canvasWrap"><div id="canvas" class="canvas desktop"></div></div>
+      <p>섹션을 클릭해 선택하고, 글씨를 클릭하면 바로 수정할 수 있습니다.</p>
+    </section>
+    <aside class="panel">
+      <h3>섹션 상세 옵션</h3>
+      <div id="options"></div>
+    </aside>
+  </div>
+</main>
+
+<main id="view-template" class="wrap hidden">
+  <section class="hero"><h1>템플릿</h1><p>샘플을 불러온 뒤 문구와 색상만 바꿔 사용하세요.</p></section>
+  <div class="grid3" id="templateList" style="margin-top:22px"></div>
+</main>
+
+<main id="view-prompt" class="wrap hidden">
+  <section class="hero"><h1>프롬프트</h1><p>현재 구성을 AI에게 그대로 붙여넣을 수 있는 문장으로 만듭니다.</p></section>
+  <section class="card">
+    <pre id="promptText"></pre>
+    <button class="btn blue big" id="copyPrompt">프롬프트 복사</button>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let uid=1;
+const MODULES=[
+ ['header','상단 헤더 / 네비게이션','브랜드, 메뉴 링크, 대표 CTA 버튼'],
+ ['hero','히어로 섹션','첫인상을 결정하는 핵심 배너'],
+ ['footer','하단 푸터','사업자 정보와 링크 영역'],
+ ['bento','조형 도형 스탯 벤토','숫자와 도형으로 보여주는 성과'],
+ ['carousel','센터 스포트라이트 캐러셀','가운데 이미지를 크게 보여주는 구성'],
+ ['magazine','매거진 + 비디오 벤토','글과 영상을 섞은 편집형 구성'],
+ ['tabs','사이드 탭 큐레이션','탭으로 골라 보는 콘텐츠'],
+ ['story','좌측 고정 스토리텔링','왼쪽 제목과 오른쪽 이야기'],
+ ['zigzag','지그재그 매거진 쇼케이스','이미지와 글을 번갈아 배치'],
+ ['stats','핵심 지표 스트립','신뢰를 주는 숫자 지표'],
+ ['features','특징 / 가치 제안 그리드','핵심 장점을 카드로 정리'],
+ ['portfolio','포트폴리오 / 비주얼 쇼케이스','사례와 이미지를 보여주는 영역'],
+ ['reviews','후기','고객의 실제 경험과 평가'],
+ ['pricing','요금제','가격과 플랜 비교'],
+ ['faq','FAQ','자주 묻는 질문과 답변'],
+ ['cta','CTA','신청과 문의로 이어지는 마무리']
+];
+const THEMES=[
+ {name:'코발트 스튜디오',bg:'#ffffff',color:'#111827',btn:'#2563eb',soft:'#eff6ff'},
+ {name:'노르딕 슬레이트',bg:'#f8fafc',color:'#1e293b',btn:'#334155',soft:'#e2e8f0'},
+ {name:'보태니컬 세이지',bg:'#f7fbf7',color:'#1f3325',btn:'#3f7d4e',soft:'#e3f0e5'},
+ {name:'에디토리얼 잉크',bg:'#fffaf2',color:'#201713',btn:'#111111',soft:'#f3e8d8'},
+ {name:'코스믹 버밀리온',bg:'#ffffff',color:'#1f2937',btn:'#ef4444',soft:'#fee2e2'},
+ {name:'옵시디언 다크',bg:'#111827',color:'#f9fafb',btn:'#f59e0b',soft:'#1f2937'},
+ {name:'미드나잇 아키텍트',bg:'#0f172a',color:'#f8fafc',btn:'#38bdf8',soft:'#1e293b'}
+];
+let state={brand:'우리 브랜드',topic:'',target:'',format:'landing',theme:THEMES[0],sections:[],selected:null};
+
+function makeSection(type,title,desc,items){
+ return {id:uid++,type,title:title||defaultTitle(type),desc:desc||defaultDesc(type),
+  items:items||defaultItems(type),bg:state.theme.bg,color:state.theme.color,btn:state.theme.btn,cols:3};
+}
+function defaultTitle(t){return {header:state.brand,hero:'공간과 기술의 경계를 새롭게 설계합니다',footer:state.brand,bento:'숫자로 보는 성과',carousel:'주목할 장면',magazine:'이야기가 있는 콘텐츠',tabs:'골라 보는 큐레이션',story:'우리가 만드는 변화',zigzag:'경험의 밀도를 높이는 설계',stats:'신뢰를 만드는 지표',features:'핵심 기능 및 차별화 포인트',portfolio:'단 하나로 끝내는 올인원 솔루션',reviews:'실제 고객이 경험한 변화',pricing:'규모에 맞는 투명한 요금제',faq:'자주 묻는 질문',cta:'지금 시작해 보세요'}[t]||'새 섹션'}
+function defaultDesc(t){return {hero:'전략부터 실행까지 지속 가능한 브랜드 경험을 만듭니다.',features:'사용자 관점에서 이해하기 쉬운 정보 구조로 정리했습니다.',portfolio:'기획, 디자인, 코딩, 자동화의 벽을 허무는 노하우.',pricing:'숨은 비용 없이 필요한 기능만 선택하는 합리적 구성입니다.',cta:'상담을 신청하면 맞춤 방향을 안내해 드립니다.'}[t]||'필요한 내용을 여기에 적어 주세요.'}
+function defaultItems(t){
+ if(t==='stats'||t==='bento')return[['98.4%','고객 만족도'],['3.2배','도입 후 성과'],['24시간','평균 응답 속도'],['12,400+','누적 프로젝트']];
+ if(t==='pricing')return[['스타터','월 29,000원'],['프로','월 79,000원'],['엔터프라이즈','별도 협의']];
+ if(t==='faq')return[['처음이어도 가능한가요?','네, 단계별로 안내합니다.'],['기간은 얼마나 걸리나요?','범위에 따라 상담 후 정합니다.'],['수정할 수 있나요?','네, 문구와 색상을 바꿀 수 있습니다.']];
+ if(t==='reviews')return[['★★★★★','도입 후 문의가 눈에 띄게 늘었습니다.'],['★★★★★','복잡한 내용을 쉽게 정리해 주셨습니다.'],['★★★★★','속도와 완성도 모두 만족합니다.']];
+ return [['01','직관적인 모듈 설계'],['02','일관된 디자인 시스템'],['03','모바일 퍼스트 최적화']];
+}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+function switchTab(name){
+ $$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
+ ['start','edit','template','prompt'].forEach(v=>$('#view-'+v).classList.toggle('hidden',v!==name));
+ if(name==='prompt')renderPrompt();
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+$$('.tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+
+/* start */
+const examples=['과정소개 랜딩페이지','화장품 뷰티 상세페이지','기업 스튜디오 홈페이지','B2B 서비스 랜딩페이지'];
+$('#examples').innerHTML=examples.map(e=>`<button class="chip">${e}</button>`).join('');
+$$('#examples .chip').forEach(c=>c.onclick=()=>{$('#topic').value=c.textContent});
+const formats=[['home','홈페이지형','다페이지 구조','브랜드·기업·기관의 공식 웹사이트'],['landing','랜딩페이지','원페이지 구조','과정소개·서비스 홍보와 신청 전환'],['detail','상세페이지','원페이지 구조','단일 상품·강의의 구매 흐름']];
+$('#formats').innerHTML=formats.map(f=>`<button class="choice ${f[0]==='landing'?'on':''}" data-format="${f[0]}"><small>${f[2]}</small><br><b>${f[1]}</b><span>${f[3]}</span></button>`).join('');
+$$('#formats .choice').forEach(c=>c.onclick=()=>{state.format=c.dataset.format;$$('#formats .choice').forEach(x=>x.classList.toggle('on',x===c))});
+const moods=['더 미니멀하고 여백 넓게','따뜻하고 친근한 분위기','고급스럽고 묵직한 다크 무드','신뢰감 있는 전문 비즈니스 톤','트렌디하고 생동감 있는 포인트 컬러','모바일 가독성 최우선'];
+$('#moods').innerHTML=moods.map(m=>`<button class="chip">+ ${m}</button>`).join('');
+$$('#moods .chip').forEach(c=>c.onclick=()=>{$('#mood').value=($('#mood').value+' '+c.textContent.replace('+ ','')).trim()});
+$('#drop').onclick=()=>$('#refFile').click();
+$('#refFile').onchange=e=>showRef(e.target.files[0]);
+$('#drop').ondragover=e=>e.preventDefault();
+$('#drop').ondrop=e=>{e.preventDefault();showRef(e.dataTransfer.files[0])};
+function showRef(file){if(!file)return;const r=new FileReader();r.onload=()=>{$('#refPreview').innerHTML=`<img src="${r.result}" alt="참고 이미지">`};r.readAsDataURL(file)}
+
+function generate(){
+ const topic=$('#topic').value.trim()||'새로운 브랜드와 서비스 소개';
+ state.topic=topic;state.brand=$('#brand').value.trim()||guessBrand(topic);state.target=$('#target').value.trim();
+ const mood=$('#mood').value;
+ if(/다크|고급|묵직/.test(mood))state.theme=THEMES[5];
+ else if(/따뜻|친근/.test(mood))state.theme=THEMES[3];
+ else if(/신뢰|전문|비즈니스/.test(mood))state.theme=THEMES[0];
+ else if(/생동|트렌디/.test(mood))state.theme=THEMES[4];
+ const key=topic.replace(/\s+/g,' ').slice(0,42);
+ const types=state.format==='home'?['header','hero','stats','features','portfolio','reviews','cta','footer']
+  :state.format==='detail'?['header','hero','features','zigzag','reviews','pricing','faq','cta','footer']
+  :['header','hero','stats','features','portfolio','reviews','pricing','faq','cta','footer'];
+ state.sections=types.map(t=>{
+   if(t==='hero')return makeSection(t,headline(topic),`${state.target?state.target+'을 위한 ':''}${key}의 핵심 가치를 한 화면에서 보여줍니다.`);
+   if(t==='features')return makeSection(t,'왜 선택해야 할까요?',`${key}의 장점을 이해하기 쉽게 정리했습니다.`);
+   return makeSection(t);
+ });
+ state.selected=state.sections[1]?.id;
+ renderAll();switchTab('edit');toast('레이아웃과 내용을 만들었습니다');
+}
+function guessBrand(topic){return /클래스|과정|교육|학원/.test(topic)?'쉐어클래스 미영쌤':/화장품|뷰티/.test(topic)?'뷰티 브랜드':'우리 스튜디오'}
+function headline(topic){
+ if(/자동화|바이브|코딩/.test(topic))return '팀의 반복 업무를 절반으로 줄이는 워크플로우 자동화';
+ if(/화장품|뷰티/.test(topic))return '피부가 먼저 느끼는 맑고 건강한 변화';
+ if(/과정|클래스|교육/.test(topic))return '처음이어도 끝까지 완성하는 실전 과정';
+ return topic.slice(0,38);
+}
+$('#generate').onclick=generate;
+
+/* editor */
+function renderModules(){
+ const q=$('#moduleSearch').value.trim();
+ $('#moduleList').innerHTML=MODULES.filter(m=>!q||m[1].includes(q)).map(m=>
+ `<button class="module" data-add="${m[0]}">+ ${m[1]}<span>${m[2]}</span></button>`).join('');
+ $$('#moduleList [data-add]').forEach(b=>b.onclick=()=>{
+   const s=makeSection(b.dataset.add);state.sections.push(s);state.selected=s.id;renderAll();toast('모듈을 추가했습니다');
+ });
+}
+$('#moduleSearch').oninput=renderModules;
+function renderThemes(){
+ $('#themes').innerHTML=THEMES.map((t,i)=>`<button class="theme" data-theme="${i}">${t.name}<br><span class="dots"><span style="background:${t.bg}"></span><span style="background:${t.color}"></span><span style="background:${t.btn}"></span></span></button>`).join('');
+ $$('#themes [data-theme]').forEach(b=>b.onclick=()=>{
+   state.theme=THEMES[+b.dataset.theme];
+   state.sections.forEach(s=>{s.bg=state.theme.bg;s.color=state.theme.color;s.btn=state.theme.btn});
+   renderAll();toast('테마를 적용했습니다');
+ });
+}
+function sectionHTML(s,exporting){
+ const items=s.items.map(it=>`<div class="item"><b contenteditable="${!exporting}" data-field="itemTitle">${esc(it[0])}</b><p contenteditable="${!exporting}" data-field="itemDesc">${esc(it[1])}</p></div>`).join('');
+ const grid=`<div class="items cols${s.cols}">${items}</div>`;
+ let inner='';
+ if(s.type==='header'){
+   inner=`<div class="navsec"><b style="font-size:22px" contenteditable="${!exporting}" data-field="title">${esc(s.title)}</b><nav><span>소개</span><span>성과</span><span>특징</span><span>후기</span></nav><button class="cta" style="background:${s.btn};margin:0">시작하기</button></div>`;
+ }else if(s.type==='hero'){
+   inner=`<div class="eyebrow">${esc(state.brand)} · 핵심 가치 제안</div><h2 contenteditable="${!exporting}" data-field="title">${esc(s.title)}</h2><p contenteditable="${!exporting}" data-field="desc">${esc(s.desc)}</p><button class="cta" style="background:${s.btn}">지금 시작하기</button><button class="cta" style="background:transparent;color:${s.color};border:1px solid ${s.color}">자세히 보기</button><div class="ph">대표 이미지 자리</div>`;
+ }else if(s.type==='stats'||s.type==='bento'){
+   inner=`<h2 contenteditable="${!exporting}" data-field="title">${esc(s.title)}</h2><div class="stats">${s.items.map(it=>`<div class="stat"><b>${esc(it[0])}</b><span>${esc(it[1])}</span></div>`).join('')}</div>`;
+ }else if(['carousel','magazine','portfolio','zigzag','story','tabs'].includes(s.type)){
+   inner=`<h2 contenteditable="${!exporting}" data-field="title">${esc(s.title)}</h2><p contenteditable="${!exporting}" data-field="desc">${esc(s.desc)}</p><div class="ph">이미지 쇼케이스 자리</div>${grid}`;
+ }else if(s.type==='footer'){
+   inner=`<b style="font-size:22px" contenteditable="${!exporting}" data-field="title">${esc(s.title)}</b><p contenteditable="${!exporting}" data-field="desc">${esc(s.desc)}</p><p>소개 · 서비스 · 사례 · 문의</p>`;
+ }else{
+   inner=`<h2 contenteditable="${!exporting}" data-field="title">${esc(s.title)}</h2><p contenteditable="${!exporting}" data-field="desc">${esc(s.desc)}</p>${grid}`;
+   if(s.type==='cta')inner+=`<button class="cta" style="background:${s.btn}">신청하기</button>`;
+ }
+ const tools=exporting?'':`<div class="secTools"><button data-act="up">↑</button><button data-act="down">↓</button><button data-act="copy">복제</button><button data-act="del">삭제</button></div>`;
+ return `<section class="sec ${state.selected===s.id&&!exporting?'selected':''}" data-id="${s.id}" style="background:${s.bg};color:${s.color}">${tools}${inner}</section>`;
+}
+function renderCanvas(){
+ $('#canvas').innerHTML=state.sections.map(s=>sectionHTML(s,false)).join('')||'<div style="padding:50px;text-align:center">왼쪽에서 모듈을 추가하세요.</div>';
+ $$('#canvas .sec').forEach(el=>{
+   const id=+el.dataset.id;
+   el.addEventListener('click',e=>{
+     if(e.target.closest('.secTools'))return;
+     if(state.selected!==id){state.selected=id;renderCanvas();renderOptions()}
+   });
+   el.querySelectorAll('[contenteditable]').forEach(ed=>{
+     ed.addEventListener('blur',()=>{
+       const s=findSec(id);if(!s)return;
+       const field=ed.dataset.field;
+       if(field==='title')s.title=ed.innerText.trim();
+       if(field==='desc')s.desc=ed.innerText.trim();
+       if(field==='itemTitle'||field==='itemDesc'){
+         const itemEl=ed.closest('.item');const idx=[...el.querySelectorAll('.item')].indexOf(itemEl);
+         if(s.items[idx])s.items[idx][field==='itemTitle'?0:1]=ed.innerText.trim();
+       }
+       renderOptions();
+     });
+   });
+   el.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=e=>{
+     e.stopPropagation();const i=state.sections.findIndex(s=>s.id===id);const act=btn.dataset.act;
+     if(act==='up'&&i>0)[state.sections[i-1],state.sections[i]]=[state.sections[i],state.sections[i-1]];
+     if(act==='down'&&i<state.sections.length-1)[state.sections[i+1],state.sections[i]]=[state.sections[i],state.sections[i+1]];
+     if(act==='copy'){const c=JSON.parse(JSON.stringify(state.sections[i]));c.id=uid++;state.sections.splice(i+1,0,c);state.selected=c.id}
+     if(act==='del'){state.sections.splice(i,1);state.selected=state.sections[0]?.id}
+     renderAll();
+   });
+ });
+}
+function findSec(id){return state.sections.find(s=>s.id===id)}
+function renderOptions(){
+ const s=findSec(state.selected);const box=$('#options');
+ if(!s){box.innerHTML='<p>섹션을 선택하세요.</p>';return}
+ const colors=['#ffffff','#f8fafc','#fffaf2','#eff6ff','#111827','#0f172a','#2563eb','#ef4444','#f59e0b','#16a34a'];
+ const pal=field=>`<div class="palette">${colors.map(c=>`<button class="sw" data-color="${field}:${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`;
+ box.innerHTML=`
+  <label>선택된 모듈</label><input type="text" value="${esc(MODULES.find(m=>m[0]===s.type)?.[1]||s.type)}" disabled>
+  <label>섹션 제목</label><textarea id="optTitle" style="min-height:70px">${esc(s.title)}</textarea>
+  <label>보조 설명</label><textarea id="optDesc" style="min-height:80px">${esc(s.desc)}</textarea>
+  <label>배경색</label>${pal('bg')}<label>글자색</label>${pal('color')}<label>버튼색</label>${pal('btn')}
+  <label>열 수</label><div class="chips">${[2,3,4].map(n=>`<button class="chip" data-cols="${n}">${n}열</button>`).join('')}</div>`;
+ $('#optTitle').oninput=e=>{s.title=e.target.value;renderCanvas()};
+ $('#optDesc').oninput=e=>{s.desc=e.target.value;renderCanvas()};
+ box.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{const[f,c]=b.dataset.color.split(':');s[f]=c;renderCanvas()});
+ box.querySelectorAll('[data-cols]').forEach(b=>b.onclick=()=>{s.cols=+b.dataset.cols;renderCanvas()});
+}
+function renderAll(){renderModules();renderThemes();renderCanvas();renderOptions()}
+$$('.device').forEach(b=>b.onclick=()=>{
+ $$('.device').forEach(x=>x.classList.toggle('on',x===b));
+ $('#canvas').className='canvas '+b.dataset.device;
+});
+$('#resetBtn').onclick=()=>{if(confirm('처음 상태로 초기화할까요?')){state.sections=[];state.selected=null;renderAll()}};
+
+/* export / project */
+function download(name,content,type){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function exportHTML(){
+ const css=document.querySelector('style').textContent;
+ const body=state.sections.map(s=>sectionHTML(s,true)).join('');
+ return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(state.brand)}</title><style>${css}body{background:#fff}.canvas{width:100%;box-shadow:none}</style></head><body><main class="canvas">${body}</main></body></html>`;
+}
+$('#exportBtn').onclick=()=>{download('framecraft-page.html',exportHTML(),'text/html');toast('HTML 파일을 내보냈습니다')};
+$('#saveProject').onclick=()=>{download('framecraft-project.json',JSON.stringify(state,null,2),'application/json');toast('프로젝트를 저장했습니다')};
+$('#loadProjectBtn').onclick=()=>$('#projectFile').click();
+$('#projectFile').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{state=JSON.parse(r.result);uid=Math.max(0,...state.sections.map(s=>s.id))+1;renderAll();toast('프로젝트를 불러왔습니다')}catch(_){alert('프로젝트 파일을 읽을 수 없습니다.')}};
+ r.readAsText(f);
+};
+
+/* templates */
+const TEMPLATES=[
+ {name:'과정소개 랜딩페이지',desc:'강의와 과정 신청에 맞는 구성',topic:'바이브코딩 실전 과정 소개',format:'landing'},
+ {name:'뷰티 상세페이지',desc:'제품 장점과 구매 흐름 중심',topic:'수분 진정 화장품 상세페이지',format:'detail'},
+ {name:'기업 스튜디오 홈페이지',desc:'브랜드 소개와 사례 중심',topic:'디자인 스튜디오 공식 홈페이지',format:'home'}
+];
+$('#templateList').innerHTML=TEMPLATES.map((t,i)=>`<article class="template"><div class="ph">${t.name}</div><div><h3>${t.name}</h3><p>${t.desc}</p><button class="btn blue" data-template="${i}">이 템플릿 불러오기</button></div></article>`).join('');
+$$('#templateList [data-template]').forEach(b=>b.onclick=()=>{
+ const t=TEMPLATES[+b.dataset.template];$('#topic').value=t.topic;state.format=t.format;
+ $$('#formats .choice').forEach(x=>x.classList.toggle('on',x.dataset.format===t.format));generate();
+});
+
+/* prompt */
+function renderPrompt(){
+ const names=state.sections.map((s,i)=>`${i+1}. ${MODULES.find(m=>m[0]===s.type)?.[1]||s.type} - ${s.title}`).join('\n');
+ $('#promptText').textContent=`아래 구성으로 반응형 웹페이지를 만들어 주세요.\n\n브랜드: ${state.brand}\n주제: ${state.topic||'미입력'}\n타깃: ${state.target||'일반 고객'}\n페이지 형식: ${state.format}\n테마: ${state.theme.name} (배경 ${state.theme.bg}, 글자 ${state.theme.color}, 버튼 ${state.theme.btn})\n\n섹션 구성:\n${names||'아직 섹션이 없습니다.'}\n\n조건:\n- 모바일에서도 읽기 쉽게 반응형으로 제작\n- 큰 제목과 넉넉한 여백 사용\n- 각 섹션의 제목과 설명은 현재 문구를 유지\n- 이미지는 플레이스홀더로 표시`;
+}
+$('#copyPrompt').onclick=async()=>{
+ renderPrompt();
+ try{await navigator.clipboard.writeText($('#promptText').textContent);toast('프롬프트를 복사했습니다')}
+ catch(_){const ta=document.createElement('textarea');ta.value=$('#promptText').textContent;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('프롬프트를 복사했습니다')}
+};
+
+/* initial sample */
+state.topic='바이브코딩으로 자동화와 랜딩페이지를 만드는 과정';
+state.brand='쉐어클래스 미영쌤';
+state.sections=['header','hero','stats','features','portfolio','reviews','pricing','faq','cta','footer'].map(t=>makeSection(t));
+state.sections[1].title='팀의 반복 업무를 절반으로 줄이는 워크플로우 자동화';
+state.selected=state.sections[1].id;
+renderAll();
+</script>
+</body>
+</html>
