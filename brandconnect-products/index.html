@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>브랜드 커넥트 상품 관리</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,"Malgun Gothic",sans-serif;margin:0;background:#f4f6f8;color:#1c2430;font-size:18px}
+header{background:#03c75a;color:#fff;padding:22px 18px}
+header h1{margin:0;font-size:30px}
+header p{margin:8px 0 0;font-size:17px}
+main{max-width:1100px;margin:0 auto;padding:18px}
+.card{background:#fff;border:1px solid #dde3ea;border-radius:18px;padding:20px;margin-bottom:18px}
+.card h2{margin:0 0 14px;font-size:24px}
+label{display:block;font-weight:700;margin:12px 0 6px}
+input,select,textarea{width:100%;padding:14px;font-size:18px;border:2px solid #cbd5e1;border-radius:12px;background:#fff}
+textarea{min-height:74px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+button{font-size:19px;font-weight:800;border:0;border-radius:14px;padding:15px 20px;cursor:pointer;background:#03c75a;color:#fff}
+button.sub{background:#e8edf3;color:#1c2430}
+button.danger{background:#e5484d}
+button.small{font-size:16px;padding:10px 14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:#eefaf2;border-radius:14px;padding:16px;text-align:center}
+.stat b{display:block;font-size:30px}
+.item{border:2px solid #e2e8f0;border-radius:16px;padding:16px;margin:12px 0}
+.item h3{margin:0 0 8px;font-size:23px}
+.badge{display:inline-block;background:#e8f7ee;color:#087f3c;border-radius:999px;padding:4px 12px;font-weight:800;font-size:15px;margin-right:6px}
+.badge.blue{background:#e8f0fe;color:#2456a6}
+.meta{color:#475569;line-height:1.65;word-break:break-all}
+pre{background:#111827;color:#e5e7eb;padding:16px;border-radius:12px;overflow:auto;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.notice{background:#fff7e6;border:2px solid #ffd38a;border-radius:14px;padding:14px;line-height:1.6}
+@media(max-width:720px){.grid,.stats{grid-template-columns:1fr}header h1{font-size:26px}button{flex:1}}
+</style>
+</head>
+<body>
+<header>
+<h1>브랜드 커넥트 상품 관리</h1>
+<p>상품 후보, 제작 중, 게시 완료를 한곳에서 관리합니다.</p>
+</header>
+<main>
+<section class="card">
+<h2>현황</h2>
+<div class="stats">
+<div class="stat">전체<b id="statAll">0</b></div>
+<div class="stat">후보<b id="statCand">0</b></div>
+<div class="stat">제작중<b id="statMake">0</b></div>
+<div class="stat">게시완료<b id="statDone">0</b></div>
+</div>
+</section>
+
+<section class="card">
+<h2 id="formTitle">상품 등록</h2>
+<input type="hidden" id="editId">
+<label>상품명 *</label>
+<input id="name" placeholder="예: 로보락 로봇청소기">
+<div class="grid">
+<div><label>카테고리</label><select id="category"></select></div>
+<div><label>상태</label><select id="status"><option>후보</option><option>제작중</option><option>게시완료</option></select></div>
+<div><label>수수료 (%)</label><input id="commission" type="number" step="0.1" placeholder="예: 10"></div>
+<div><label>가격 (원)</label><input id="price" type="number" placeholder="예: 169000"></div>
+<div><label>올린 날짜</label><input id="postedDate" type="date"></div>
+<div><label>조회수</label><input id="views" type="number" placeholder="예: 23"></div>
+</div>
+<label>브랜드 커넥트 링크</label>
+<input id="link" placeholder="https://naver.me/...">
+<label>메모</label>
+<textarea id="memo" placeholder="사진 준비, 반응, 다음 할 일 등을 적어 두세요."></textarea>
+<div class="row">
+<button onclick="saveItem()">저장하기</button>
+<button class="sub" onclick="clearForm()">새로 입력</button>
+<button class="sub" onclick="loadSamples()">샘플 다시 넣기</button>
+</div>
+</section>
+
+<section class="card">
+<h2>상품 목록</h2>
+<div class="grid">
+<div><label>검색</label><input id="search" placeholder="상품명·메모 검색" oninput="render()"></div>
+<div><label>카테고리 필터</label><select id="filterCategory" onchange="render()"></select></div>
+<div><label>상태 필터</label><select id="filterStatus" onchange="render()"><option value="">전체 상태</option><option>후보</option><option>제작중</option><option>게시완료</option></select></div>
+</div>
+<div id="list"></div>
+</section>
+
+<section class="card">
+<h2>슈퍼베이스 연결 설정</h2>
+<p class="notice">지금은 이 기기의 브라우저(localStorage)에 저장됩니다. 슈퍼베이스 계정과 프로젝트를 만든 뒤, 아래에 프로젝트 URL과 anon key를 넣고 연결 테스트를 눌러 보세요. 실제 키는 이 파일에 미리 넣어 두지 않았습니다.</p>
+<label>Supabase URL</label>
+<input id="sbUrl" placeholder="https://xxxx.supabase.co">
+<label>anon key</label>
+<input id="sbKey" placeholder="anon public key를 붙여넣으세요">
+<div class="row">
+<button onclick="saveSupabase()">설정 저장</button>
+<button class="sub" onclick="testSupabase()">연결 테스트</button>
+<button class="sub" onclick="copySql()">테이블 SQL 복사</button>
+</div>
+<p id="sbResult" class="meta"></p>
+<h3>테이블 생성 SQL</h3>
+<p class="meta">슈퍼베이스 대시보드 왼쪽 메뉴 SQL Editor에 붙여넣고 Run을 누르세요.</p>
+<pre id="sqlText"></pre>
+</section>
+</main>
+
+<script>
+const CATEGORIES=["가전제품","생활용품","주방용품","디지털","의류","신발","여행","식품","뷰티","유아","반려동물","스포츠","자동차","가구·인테리어","건강","기타"];
+const KEY="brandconnect-products-v1";
+const SBKEY="brandconnect-supabase-v1";
+const SQL=`create table if not exists public.brandconnect_products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  category text not null default '기타',
+  commission numeric,
+  price bigint,
+  link text,
+  status text not null default '후보',
+  posted_date date,
+  views bigint default 0,
+  memo text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+alter table public.brandconnect_products enable row level security;
+
+create policy "allow all for anon" on public.brandconnect_products
+  for all using (true) with check (true);`;
+
+const SAMPLES=[
+{name:"에어프라이어",category:"주방용품",commission:"",price:"",link:"",status:"게시완료",postedDate:"2026-12-16",views:5,memo:"첫 릴스. 용량·세척·공간 체크."},
+{name:"에어메이드 가습기",category:"생활용품",commission:10,price:169000,link:"https://naver.me/FQurtJ2E",status:"게시완료",postedDate:"2026-12-17",views:0,memo:"세척 구조·소음·유지비 체크."},
+{name:"애플 에어팟 5",category:"디지털",commission:"",price:221980,link:"https://naver.me/5yhf162M",status:"게시완료",postedDate:"2026-12-17",views:23,memo:"공유 4회. 브랜드 제품 반응 좋음."},
+{name:"애플워치 SE 3",category:"디지털",commission:"",price:"",link:"https://naver.me/5CCtatse",status:"게시완료",postedDate:"2026-12-18",views:21,memo:"네이버 클립에도 올리기. 썸네일 필요."},
+{name:"로보락 로봇청소기",category:"생활용품",commission:"",price:"",link:"",status:"제작중",postedDate:"",views:0,memo:"릴스 미리보기 완성. 브랜드 커넥트 링크 대기 중."}
+];
+
+let items=load();
+function load(){
+  try{const raw=localStorage.getItem(KEY); if(raw) return JSON.parse(raw);}catch(e){}
+  return SAMPLES.map((x,i)=>({id:Date.now()+i,...x}));
+}
+function persist(){localStorage.setItem(KEY,JSON.stringify(items));}
+function fillCategories(){
+  const c=document.getElementById("category");
+  c.innerHTML=CATEGORIES.map(x=>`<option>${x}</option>`).join("");
+  const f=document.getElementById("filterCategory");
+  f.innerHTML=`<option value="">전체 카테고리</option>`+CATEGORIES.map(x=>`<option>${x}</option>`).join("");
+}
+function val(id){return document.getElementById(id).value.trim();}
+function setVal(id,v){document.getElementById(id).value=v??"";}
+function saveItem(){
+  const name=val("name");
+  if(!name){alert("상품명을 입력해 주세요.");return;}
+  const data={name,category:val("category"),status:val("status"),commission:val("commission"),price:val("price"),postedDate:val("postedDate"),views:val("views")||0,link:val("link"),memo:val("memo")};
+  const editId=val("editId");
+  if(editId){
+    const idx=items.findIndex(x=>String(x.id)===editId);
+    if(idx>=0) items[idx]={...items[idx],...data};
+  }else{
+    items.unshift({id:Date.now(),...data});
+  }
+  persist(); clearForm(); render();
+}
+function editItem(id){
+  const x=items.find(v=>String(v.id)===String(id)); if(!x)return;
+  setVal("editId",x.id); setVal("name",x.name); setVal("category",x.category); setVal("status",x.status);
+  setVal("commission",x.commission); setVal("price",x.price); setVal("postedDate",x.postedDate);
+  setVal("views",x.views); setVal("link",x.link); setVal("memo",x.memo);
+  document.getElementById("formTitle").textContent="상품 수정";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function deleteItem(id){
+  const x=items.find(v=>String(v.id)===String(id));
+  if(!confirm((x?x.name:"상품")+" 삭제할까요?"))return;
+  items=items.filter(v=>String(v.id)!==String(id)); persist(); render();
+}
+function clearForm(){
+  ["editId","name","commission","price","postedDate","views","link","memo"].forEach(id=>setVal(id,""));
+  setVal("category",CATEGORIES[0]); setVal("status","후보");
+  document.getElementById("formTitle").textContent="상품 등록";
+}
+function loadSamples(){
+  if(!confirm("샘플 5개를 목록 맨 앞에 다시 넣을까요?"))return;
+  const now=Date.now();
+  items=[...SAMPLES.map((x,i)=>({id:now+i,...x})),...items];
+  persist(); render();
+}
+function money(v){return v?Number(v).toLocaleString("ko-KR")+"원":"-";}
+function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));}
+function render(){
+  document.getElementById("statAll").textContent=items.length;
+  document.getElementById("statCand").textContent=items.filter(x=>x.status==="후보").length;
+  document.getElementById("statMake").textContent=items.filter(x=>x.status==="제작중").length;
+  document.getElementById("statDone").textContent=items.filter(x=>x.status==="게시완료").length;
+  const q=val("search").toLowerCase(), fc=val("filterCategory"), fs=val("filterStatus");
+  const shown=items.filter(x=>{
+    return (!q || (x.name+" "+(x.memo||"")).toLowerCase().includes(q))
+      && (!fc || x.category===fc)
+      && (!fs || x.status===fs);
+  });
+  document.getElementById("list").innerHTML=shown.length?shown.map(x=>`
+  <div class="item">
+    <h3>${esc(x.name)}</h3>
+    <span class="badge">${esc(x.category)}</span><span class="badge blue">${esc(x.status)}</span>
+    <div class="meta">
+      수수료: ${x.commission?esc(x.commission)+"%":"-"} · 가격: ${money(x.price)}<br>
+      올린 날짜: ${esc(x.postedDate||"-")} · 조회수: ${Number(x.views||0).toLocaleString("ko-KR")}<br>
+      링크: ${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.link)}</a>`:"-"}<br>
+      메모: ${esc(x.memo||"-")}
+    </div>
+    <div class="row">
+      <button class="small sub" onclick="editItem('${x.id}')">수정</button>
+      <button class="small danger" onclick="deleteItem('${x.id}')">삭제</button>
+    </div>
+  </div>`).join(""):`<p class="meta">보이는 상품이 없습니다.</p>`;
+}
+function saveSupabase(){
+  localStorage.setItem(SBKEY,JSON.stringify({url:val("sbUrl"),key:val("sbKey")}));
+  document.getElementById("sbResult").textContent="설정을 이 브라우저에 저장했습니다.";
+}
+async function testSupabase(){
+  saveSupabase();
+  const url=val("sbUrl").replace(/\/$/,""), key=val("sbKey");
+  const out=document.getElementById("sbResult");
+  if(!url||!key){out.textContent="URL과 anon key를 먼저 입력해 주세요.";return;}
+  out.textContent="연결 확인 중입니다...";
+  try{
+    const res=await fetch(url+"/rest/v1/brandconnect_products?select=id&limit=1",{headers:{apikey:key,Authorization:"Bearer "+key}});
+    if(res.ok){out.textContent="연결 성공! 테이블도 확인됐습니다.";}
+    else{out.textContent="연결은 됐지만 테이블 확인 실패 ("+res.status+"). SQL Editor에서 테이블 SQL을 먼저 실행해 주세요.";}
+  }catch(e){out.textContent="연결 실패: URL과 anon key를 다시 확인해 주세요.";}
+}
+async function copySql(){
+  try{await navigator.clipboard.writeText(SQL);alert("SQL을 복사했습니다.");}
+  catch(e){alert("복사가 안 되면 아래 SQL을 직접 복사해 주세요.");}
+}
+fillCategories();
+document.getElementById("sqlText").textContent=SQL;
+try{const sb=JSON.parse(localStorage.getItem(SBKEY)||"{}"); setVal("sbUrl",sb.url); setVal("sbKey",sb.key);}catch(e){}
+persist(); render();
+</script>
+</body>
+</html>
