@@ -222,14 +222,15 @@ function saveSupabase(){
 }
 async function testSupabase(){
   saveSupabase();
-  const url=val("sbUrl").replace(/\/$/,""), key=val("sbKey");
+  const url=val("sbUrl").replace(/\s+/g,"").replace(/\/$/,""), key=val("sbKey").replace(/\s+/g,"");
   const out=document.getElementById("sbResult");
   if(!url||!key){out.textContent="URL과 anon key를 먼저 입력해 주세요.";return;}
   out.textContent="연결 확인 중입니다...";
   try{
-    const res=await fetch(url+"/rest/v1/brandconnect_products?select=id&limit=1",{headers:{apikey:key,Authorization:"Bearer "+key}});
+    const headers={apikey:key}; if(key.startsWith("eyJ")) headers.Authorization="Bearer "+key;
+    const res=await fetch(url+"/rest/v1/brandconnect_products?select=id&limit=1",{headers});
     if(res.ok){out.textContent="연결 성공! 테이블도 확인됐습니다.";}
-    else{out.textContent="연결은 됐지만 테이블 확인 실패 ("+res.status+"). SQL Editor에서 테이블 SQL을 먼저 실행해 주세요.";}
+    else{out.textContent="테이블 확인 실패 ("+res.status+"). Publishable key를 복사 버튼으로 끝까지 복사했는지, 테이블 SQL을 실행했는지 확인해 주세요.";}
   }catch(e){out.textContent="연결 실패: URL과 anon key를 다시 확인해 주세요.";}
 }
 async function copySql(){
