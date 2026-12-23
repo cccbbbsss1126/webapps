@@ -39,6 +39,7 @@ a.dl{display:inline-block;background:#2c9e5f;color:#fff;padding:10px 14px;border
 <div><label>남길 여유 (초)</label><input type="number" id="silPad" value="0.06" step="0.01" min="0"></div></div>
 <label>출력 해상도 (세로)</label><select id="outRes"><option value="720x1280">720×1280 (빠름)</option><option value="1080x1920" selected>1080×1920 FHD</option><option value="2160x3840">2160×3840 세로 4K (느림·기기 성능 필요)</option></select>
 <p class="small">렌더링은 실제 재생 시간만큼 걸립니다. 결과 형식은 기기가 지원하는 형식(mp4 가능하면 mp4, 아니면 webm)으로 저장되며 파일 확장자도 그에 맞춥니다.</p>
+<label><input type="checkbox" id="monitor" checked> 렌더링 중 스피커로 소리 듣기 (끄면 조용히 렌더링)</label>
 <button class="ghost" id="saveDef">현재 설정을 기본값으로 저장</button><span id="defMsg" class="small"></span></div>
 </div>
 <div><div class="card"><h3>미리보기 (9:16)</h3><canvas id="pv" width="540" height="960"></canvas>
@@ -54,7 +55,7 @@ a.dl{display:inline-block;background:#2c9e5f;color:#fff;padding:10px 14px;border
 'use strict';
 const $=id=>document.getElementById(id);
 const FONTS=[['Pretendard','Pretendard (오픈 라이선스)'],['Black Han Sans','Black Han Sans'],['Do Hyeon','Do Hyeon'],['Jua','Jua'],['Noto Sans KR','Noto Sans KR']];
-let mode='talk',clips=[],cues=[],voBlob=null,rendering=false,cancelFlag=false,styleTab='title';
+let mode='talk',clips=[],cues=[],cuesEdited=false,voBlob=null,rendering=false,cancelFlag=false,styleTab='title';
 const styles={title:{font:'Black Han Sans',color:'#ffffff',stroke:'#000000',strokeW:8,box:true,boxColor:'#000000',boxAlpha:0.55,size:64,spacing:0,italic:true,align:'center',pos:12},
 sub:{font:'Pretendard',color:'#ffffff',stroke:'#000000',strokeW:6,box:false,boxColor:'#000000',boxAlpha:0.55,size:40,spacing:0,italic:false,align:'center',pos:72}};
 function log(m){$('log').textContent=m}
@@ -70,8 +71,8 @@ function renderClipList(){$('clipList').innerHTML=clips.map((c,i)=>`<div class="
  시작 <input type="number" step="0.1" min="0" value="${c.start}" data-i="${i}" data-k="start"> 끝 <input type="number" step="0.1" min="0" value="${c.end.toFixed(1)}" data-i="${i}" data-k="end">
  <button class="ghost" data-up="${i}">↑</button><button class="ghost" data-dn="${i}">↓</button><button class="ghost" data-del="${i}">삭제</button></div>`).join('');
  $('clipList').querySelectorAll('input').forEach(el=>el.onchange=()=>{const c=clips[+el.dataset.i];c[el.dataset.k]=Math.min(Math.max(0,+el.value||0),c.duration);if(c.end<=c.start)c.end=Math.min(c.duration,c.start+0.1);drawPreview();updateReady()});
- $('clipList').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0)[clips[i-1],clips[i]]=[clips[i],clips[i-1]];renderClipList()});
- $('clipList').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dn;if(i<clips.length-1)[clips[i+1],clips[i]]=[clips[i],clips[i+1]];renderClipList()});
+ $('clipList').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0)[clips[i-1],clips[i]]=[clips[i],clips[i-1]];renderClipList();drawPreview()});
+ $('clipList').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dn;if(i<clips.length-1)[clips[i+1],clips[i]]=[clips[i],clips[i+1]];renderClipList();drawPreview()});
  $('clipList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{URL.revokeObjectURL(clips[+b.dataset.del].url);clips.splice(+b.dataset.del,1);renderClipList();drawPreview();updateReady()})}
 $('clipFiles').onchange=e=>addClipFiles([...e.target.files]);
 function setMode(m){mode=m;$('mTalk').classList.toggle('on',m==='talk');$('mVlog').classList.toggle('on',m==='vlog');
@@ -89,12 +90,12 @@ $('recBtn').onclick=async()=>{if(micRec&&micRec.state==='recording'){micRec.stop
 function estOutDuration(){return clips.reduce((a,c)=>a+Math.max(0,c.end-c.start),0)}
 function makeCues(totalOverride){const lines=$('script').value.split('\n').map(s=>s.trim()).filter(Boolean);const total=totalOverride||estOutDuration()||lines.length*2;
  const weights=lines.map(l=>Math.max(4,l.length));const sum=weights.reduce((a,b)=>a+b,0)||1;let t=0;
- cues=lines.map((text,i)=>{const d=total*weights[i]/sum;const c={start:t,end:t+d,text};t+=d;return c});renderCues();drawPreview()}
+ cues=lines.map((text,i)=>{const d=total*weights[i]/sum;const c={start:t,end:t+d,text};t+=d;return c});cuesEdited=false;renderCues();drawPreview()}
 function renderCues(){$('cueList').innerHTML=cues.map((c,i)=>`<div class="cue"><input type="number" step="0.1" value="${c.start.toFixed(1)}" data-i="${i}" data-k="start">
  <input type="number" step="0.1" value="${c.end.toFixed(1)}" data-i="${i}" data-k="end"> <input type="text" value="${c.text.replace(/"/g,'&quot;')}" data-i="${i}" data-k="text">
  <button class="ghost" data-cdel="${i}">삭제</button></div>`).join('');
- $('cueList').querySelectorAll('input').forEach(el=>el.onchange=()=>{const c=cues[+el.dataset.i];c[el.dataset.k]=el.dataset.k==='text'?el.value:(+el.value||0);drawPreview()});
- $('cueList').querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{cues.splice(+b.dataset.cdel,1);renderCues()})}
+ $('cueList').querySelectorAll('input').forEach(el=>el.onchange=()=>{const c=cues[+el.dataset.i];c[el.dataset.k]=el.dataset.k==='text'?el.value:(+el.value||0);cuesEdited=true;drawPreview()});
+ $('cueList').querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{cues.splice(+b.dataset.cdel,1);cuesEdited=true;renderCues();drawPreview()})}
 $('makeCues').onclick=makeCues;
 function buildSRT(list){return list.map((c,i)=>`${i+1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join('\n')}
 /* ---------- styles UI ---------- */
@@ -183,20 +184,18 @@ async function render(){
   for(const clip of clips){const keeps=await keepSegments(clip,actx);
    for(const k of keeps){segments.push({clip,s:k.s,e:k.e,outStart:outT});outT+=k.e-k.s}}
   const total=outT;if(total<=0)throw new Error('출력 구간이 없습니다');
-  if($('script').value.trim())makeCues(total);else if(cues.length&&estOutDuration()>0){const r=total/estOutDuration();cues=cues.map(c=>({start:c.start*r,end:c.end*r,text:c.text}))}
+  if(cuesEdited&&cues.length){const base=Math.max(...cues.map(c=>c.end),0.001);const r=total/base;cues=cues.map(c=>({start:c.start*r,end:c.end*r,text:c.text}));renderCues()}else if($('script').value.trim())makeCues(total);else if(cues.length&&estOutDuration()>0){const r=total/estOutDuration();cues=cues.map(c=>({start:c.start*r,end:c.end*r,text:c.text}))}
   const outCues=cues.map(c=>({...c})).filter(c=>c.text.trim());
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');
-  const v=$('work');v.muted=false;v.playsInline=true;
-  if(!v._srcNode){v._srcNode=actx.createMediaElementSource(v)}
+  const v=document.createElement('video');v.muted=false;v.playsInline=true;v._srcNode=actx.createMediaElementSource(v);
   const srcGain=actx.createGain();const dest=actx.createMediaStreamDestination();
-  v._srcNode.disconnect();v._srcNode.connect(srcGain);srcGain.connect(dest);srcGain.connect(actx.destination);
+  v._srcNode.disconnect();v._srcNode.connect(srcGain);srcGain.connect(dest);if($('monitor').checked)srcGain.connect(actx.destination);
   let voEl=null,voGain=null;
   const hasVO=mode==='vlog'&&voBlob;
   srcGain.gain.value=hasVO?($('voMode').value==='replace'?0:+$('srcVol').value):1;
-  if(hasVO){voEl=$('voAudio');voEl.src=URL.createObjectURL(voBlob);
-   if(!voEl._srcNode)voEl._srcNode=actx.createMediaElementSource(voEl);
+  if(hasVO){voEl=document.createElement('audio');voEl.src=URL.createObjectURL(voBlob);voEl._srcNode=actx.createMediaElementSource(voEl);
    voGain=actx.createGain();voGain.gain.value=+$('voVol').value;
-   voEl._srcNode.disconnect();voEl._srcNode.connect(voGain);voGain.connect(dest);voGain.connect(actx.destination)}
+   voEl._srcNode.disconnect();voEl._srcNode.connect(voGain);voGain.connect(dest);if($('monitor').checked)voGain.connect(actx.destination)}
   const stream=new MediaStream([...canvas.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
   const mime=pickMime();const rec=new MediaRecorder(stream,{mimeType:mime||undefined,videoBitsPerSecond:W>=2160?45000000:W>=1080?16000000:8000000,audioBitsPerSecond:192000});
   const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
@@ -217,8 +216,7 @@ async function render(){
   if(voEl)voEl.pause();if(rec.state==='paused')rec.resume();rec.stop();await stopped;
   const type=rec.mimeType||mime||'video/webm';const ext=type.includes('mp4')?'mp4':'webm';
   const blob=new Blob(chunks,{type});
-  if(cancelFlag){log('취소했습니다')}else addJob(blob,ext,outCues,total,W,H);
-  log(`완료: ${fmt(total)} · ${W}×${H} · ${type} · ${(blob.size/1048576).toFixed(1)}MB`);
+  if(cancelFlag){log('취소했습니다')}else{addJob(blob,ext,outCues,total,W,H);log(`완료: ${fmt(total)} · ${W}×${H} · ${type} · ${(blob.size/1048576).toFixed(1)}MB`)}
   await actx.close().catch(()=>{});
  }catch(e){log('오류: '+e.message);console.error(e)}
  rendering=false;$('renderBtn').disabled=false;$('cancelBtn').style.display='none';updateReady()}
@@ -242,11 +240,11 @@ function updateReady(){const hasVideo=clips.length>0,hasTitle=!!$('title').value
  <span class="${hasTitle?'ok':'no'}">${hasTitle?'✓ 제목 준비됨':'✗ 제목이 비어 있습니다 — 제목은 필수입니다'}</span><br>
  <span class="ok">✓ ${$('script').value.trim()?'대본으로 자막을 만듭니다':'대본 없음 — 자막 없이 렌더링합니다'}</span>`;
  $('renderBtn').disabled=rendering||!hasVideo||!hasTitle}
-$('saveDef').onclick=()=>{const d={styles,cutSilence:$('cutSilence').checked,silDb:$('silDb').value,silPad:$('silPad').value,outRes:$('outRes').value,voMode:$('voMode').value};
+$('saveDef').onclick=()=>{const d={styles,cutSilence:$('cutSilence').checked,silDb:$('silDb').value,silPad:$('silPad').value,outRes:$('outRes').value,voMode:$('voMode').value,monitor:$('monitor').checked};
  localStorage.setItem('videoEditorDefaults',JSON.stringify(d));$('defMsg').textContent='기본값으로 저장했습니다'};
 function loadDef(){try{const d=JSON.parse(localStorage.getItem('videoEditorDefaults'));if(!d)return;
  Object.assign(styles.title,d.styles.title);Object.assign(styles.sub,d.styles.sub);
- $('cutSilence').checked=d.cutSilence;$('silDb').value=d.silDb;$('silPad').value=d.silPad;$('outRes').value=d.outRes;$('voMode').value=d.voMode}catch(e){}}
+ $('cutSilence').checked=d.cutSilence;$('silDb').value=d.silDb;$('silPad').value=d.silPad;$('outRes').value=d.outRes;$('voMode').value=d.voMode;if(d.monitor!==undefined)$('monitor').checked=d.monitor}catch(e){}}
 loadDef();styleForm();drawPreview();updateReady();
 window.VideoEditor={addClipFiles,setMode,render,makeCues,buildSRT,getState:()=>({clips:clips.length,cues:cues.length,last:window._lastJob||null})};
 </script></body></html>
