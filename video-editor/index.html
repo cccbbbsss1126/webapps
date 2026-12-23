@@ -1,160 +1,252 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>영상 편집 공간</title>
-<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=Gowun+Dodum&family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Pretendard,'Noto Sans KR',sans-serif;background:#14161c;color:#f2f3f7}
-header{padding:16px 20px;background:#1d2029;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
-h1{margin:0;font-size:24px}.wrap{display:grid;grid-template-columns:1fr 380px 1fr;gap:16px;padding:16px;max-width:1500px;margin:auto}
-@media(max-width:1000px){.wrap{grid-template-columns:1fr}}
-.card{background:#1d2029;border:1px solid #333745;border-radius:14px;padding:16px;margin-bottom:16px}
+header{padding:16px 20px;background:#1d2029;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}h1{margin:0;font-size:24px}
+.wrap{display:grid;grid-template-columns:1fr 400px 1fr;gap:16px;padding:16px;max-width:1550px;margin:auto}@media(max-width:1050px){.wrap{grid-template-columns:1fr}}
+.card{background:#1d2029;border:1px solid #333745;border-radius:14px;padding:16px;margin-bottom:16px}h3{margin:4px 0 10px}
 label{display:block;font-size:14px;margin:10px 0 4px;color:#c9cdd8}input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #444a5c;background:#12141a;color:#fff;font-size:16px}
+input[type=checkbox],input[type=color]{width:auto}input[type=color]{height:40px;padding:2px}
 button{background:#5b6cff;color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer;margin:4px 2px}
-button.ghost{background:#2c303d}button:disabled{opacity:.45;cursor:not-allowed}
-.mode{display:flex;gap:8px}.mode button{flex:1;background:#2c303d}.mode button.on{background:#5b6cff}
-#preview{position:relative;width:100%;aspect-ratio:9/16;background:linear-gradient(160deg,#3a4a7a,#7a3a5e 60%,#c96a3a);border-radius:14px;overflow:hidden}
-#preview video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#titleBox{position:absolute;left:50%;transform:translateX(-50%);text-align:center;white-space:pre-line;line-height:1.15;padding:.25em .5em}
-#subBox{position:absolute;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;line-height:1.2;padding:.15em .4em;max-width:96%}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs{display:flex;gap:6px}.tabs button{flex:1;background:#2c303d}.tabs button.on{background:#5b6cff}
-.clip{background:#12141a;border:1px solid #333745;border-radius:10px;padding:8px;margin:6px 0;font-size:14px}
-.clip input{width:70px;display:inline-block;padding:5px}.small{font-size:13px;color:#aab0c0}.ok{color:#7ee2a0}.no{color:#ff9a9a}
-#ready{font-size:14px;margin-top:6px;line-height:1.7}progress{width:100%}
+button.ghost{background:#2c303d}button:disabled{opacity:.45;cursor:not-allowed}.mode,.tabs{display:flex;gap:8px}.mode button,.tabs button{flex:1;background:#2c303d}.mode button.on,.tabs button.on{background:#5b6cff}
+#pv{width:100%;aspect-ratio:9/16;background:#222;border-radius:14px;display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.small{font-size:13px;color:#aab0c0;line-height:1.6}.ok{color:#7ee2a0}.no{color:#ff9a9a}
+.clip,.cue,.job{background:#12141a;border:1px solid #333745;border-radius:10px;padding:8px;margin:6px 0;font-size:14px}
+.clip input,.cue input{width:76px;display:inline-block;padding:5px}.cue input[type=text]{width:calc(100% - 190px);min-width:120px}
+progress{width:100%;height:22px}video.result{width:100%;max-height:420px;background:#000;border-radius:10px}
+a.dl{display:inline-block;background:#2c9e5f;color:#fff;padding:10px 14px;border-radius:10px;text-decoration:none;font-weight:700;margin:4px 2px}
 </style></head><body>
-<header><h1>🎬 영상 편집 공간</h1><span class="small">게시·예약 기능 없음 · 편집 결과만 만듭니다</span></header>
-<div class="wrap">
-<div>
- <div class="card"><h3>1. 모드</h3><div class="mode">
-  <button id="mTalk" class="on">토킹헤드</button><button id="mVlog">브이로그·나레이션</button></div>
-  <div id="vlogBox" style="display:none">
-   <label>클립 추가 (여러 개 가능)</label><input type="file" id="clips" accept="video/*" multiple>
-   <div id="clipList"></div>
-   <label>보이스오버 파일 (교체/믹스)</label><input type="file" id="voFile" accept="audio/*">
-   <label>보이스오버 방식</label><select id="voMode"><option value="replace">원본 소리 교체</option><option value="mix">원본과 믹스</option></select>
-   <button class="ghost" id="recBtn">🎙 보이스오버 녹음 시작/정지</button><span id="recState" class="small"></span>
-  </div>
-  <div id="talkBox"><label>영상 파일</label><input type="file" id="videoFile" accept="video/*"></div>
- </div>
- <div class="card"><h3>2. 제목·대본</h3>
-  <label>제목 (필수, 두 줄 가능)</label><textarea id="title" rows="2" placeholder="예: 오늘의 이야기&#10;핵심만 체크"></textarea>
-  <label>대본 (선택 — 없으면 자동 전사, 있으면 전사 교정에 사용)</label><textarea id="script" rows="5" placeholder="대본을 붙여넣으면 자막 교정에 씁니다"></textarea>
-  <label>미리보기 자막 한 줄</label><input id="subText" value="자막은 이렇게 한 줄씩 나옵니다">
- </div>
- <div class="card"><h3>3. 컷편집 기본값</h3>
-  <label><input type="checkbox" id="cutPause" checked style="width:auto"> 문장 사이 쉼 완전히 제거</label>
-  <label><input type="checkbox" id="cutBreath" checked style="width:auto"> 숨소리 제거</label>
-  <label>출력</label><select id="outRes"><option>세로 4K (2160×3840)</option><option>세로 FHD (1080×1920)</option></select>
-  <button class="ghost" id="saveDef">이 설정을 기본값으로 저장</button><span id="defMsg" class="small"></span>
- </div>
+<header><h1>🎬 영상 편집 공간</h1><span class="small">브라우저 안에서 실제 합성·렌더링합니다 · 게시·예약 없음</span></header>
+<div class="wrap"><div>
+<div class="card"><h3>1. 모드와 영상</h3><div class="mode"><button id="mTalk" class="on">토킹헤드</button><button id="mVlog">브이로그·나레이션</button></div>
+<label id="clipLabel">영상 파일 (토킹헤드: 1개)</label><input type="file" id="clipFiles" accept="video/*">
+<div id="clipList"></div>
+<div id="voBox" style="display:none"><label>보이스오버 파일</label><input type="file" id="voFile" accept="audio/*">
+<label>보이스오버 방식</label><select id="voMode"><option value="replace">원본 소리 교체</option><option value="mix">원본과 믹스</option></select>
+<div class="grid2"><div><label>원본 볼륨</label><input type="range" id="srcVol" min="0" max="1" step="0.05" value="0.35"></div>
+<div><label>보이스오버 볼륨</label><input type="range" id="voVol" min="0" max="1" step="0.05" value="1"></div></div>
+<button class="ghost" id="recBtn">🎙 보이스오버 녹음 시작/정지</button><span id="recState" class="small"></span></div></div>
+<div class="card"><h3>2. 제목·대본·자막</h3>
+<label>제목 (필수, 두 줄 가능)</label><textarea id="title" rows="2" placeholder="예: 오늘의 이야기&#10;핵심만 체크"></textarea>
+<label>대본 (선택 — 한 줄이 자막 한 개가 됩니다)</label><textarea id="script" rows="6" placeholder="대본을 한 줄씩 붙여넣으세요. 없으면 자막 없이 렌더링합니다."></textarea>
+<button class="ghost" id="makeCues">대본으로 자막 만들기</button><span class="small">자막 시간은 출력 길이에 글자 수 비율로 배분되며 아래에서 고칠 수 있습니다.</span>
+<div id="cueList"></div></div>
+<div class="card"><h3>3. 컷편집·출력</h3>
+<label><input type="checkbox" id="cutSilence" checked> 무음 구간 제거 (문장 사이 쉼·숨소리 구간)</label>
+<div class="grid2"><div><label>무음 판정 기준 (dB)</label><input type="number" id="silDb" value="-42" step="1"></div>
+<div><label>남길 여유 (초)</label><input type="number" id="silPad" value="0.06" step="0.01" min="0"></div></div>
+<label>출력 해상도 (세로)</label><select id="outRes"><option value="720x1280">720×1280 (빠름)</option><option value="1080x1920" selected>1080×1920 FHD</option><option value="2160x3840">2160×3840 세로 4K (느림·기기 성능 필요)</option></select>
+<p class="small">렌더링은 실제 재생 시간만큼 걸립니다. 결과 형식은 기기가 지원하는 형식(mp4 가능하면 mp4, 아니면 webm)으로 저장되며 파일 확장자도 그에 맞춥니다.</p>
+<button class="ghost" id="saveDef">현재 설정을 기본값으로 저장</button><span id="defMsg" class="small"></span></div>
 </div>
-<div>
- <div class="card"><h3>미리보기 9:16</h3>
-  <div id="preview"><video id="pv" muted loop playsinline></video><div id="titleBox"></div><div id="subBox"></div></div>
-  <button id="startBtn" style="width:100%;margin-top:12px">편집 시작</button>
-  <div id="ready"></div><progress id="prog" value="0" max="100" style="display:none"></progress>
- </div>
- <div class="card"><h3>작업 목록</h3><div id="jobs"><p class="small">아직 작업이 없습니다.</p></div></div>
+<div><div class="card"><h3>미리보기 (9:16)</h3><canvas id="pv" width="540" height="960"></canvas>
+<button id="renderBtn" style="width:100%;font-size:19px;padding:16px">편집 시작</button>
+<div id="ready" class="small"></div><progress id="prog" value="0" max="1" style="display:none"></progress>
+<button class="ghost" id="cancelBtn" style="display:none">렌더링 취소</button><div id="log" class="small"></div></div>
+<div class="card"><h3>작업 목록</h3><div id="jobs"><p class="small">아직 완성본이 없습니다.</p></div></div></div>
+<div><div class="card"><h3>4. 제목·자막 스타일</h3><div class="tabs"><button id="tabTitle" class="on">제목 스타일</button><button id="tabSub">자막 스타일</button></div><div id="styleBox"></div>
+<p class="small">폰트는 라이선스가 공개된 오픈 폰트만 넣었습니다. 원하는 폰트 이름을 알려주시면 라이선스를 확인해 추가하겠습니다.</p></div></div>
 </div>
-<div>
- <div class="card"><h3>4. 스타일 설정</h3>
-  <div class="tabs"><button id="tabT" class="on">제목 스타일</button><button id="tabS">자막 스타일</button></div>
-  <div id="styleForm"></div>
-  <p class="small">폰트는 라이선스 확인된 것만 넣었습니다(Pretendard, Noto Sans KR, Black Han Sans, Do Hyeon, Jua, Gowun Dodum — 모두 오픈 라이선스). 원하는 폰트 이름을 Muse에게 말하면 라이선스 확인 후 추가합니다.</p>
- </div>
- <div class="card"><h3>결과 받기 안내</h3>
-  <p class="small">편집이 끝나면 작업 목록에서 완성본 미리보기·처음부터 다시보기, mp4와 SRT 다운로드를 할 수 있습니다. 브라우저 녹화 방식이라 기기에 따라 mp4 대신 webm으로 저장될 수 있으며, 세로 4K 최종 렌더는 Muse에게 파일을 주시면 지침대로 만들어 드립니다.</p>
- </div>
-</div>
-</div>
+<video id="work" playsinline style="display:none"></video><audio id="voAudio" style="display:none"></audio>
 <script>
+'use strict';
 const $=id=>document.getElementById(id);
-const FONTS=['Pretendard','Noto Sans KR','Black Han Sans','Do Hyeon','Jua','Gowun Dodum'];
-let mode='talk',styleTab='title',clipsArr=[],voBlob=null,rec=null,chunks=[];
-let S={title:{font:'Black Han Sans',color:'#ffffff',border:'#000000',bw:6,bgOn:true,bg:'#000000',bgOp:55,size:44,spacing:0,italic:true,align:'center',pos:8},
-sub:{font:'Pretendard',color:'#ffffff',border:'#000000',bw:5,bgOn:false,bg:'#000000',bgOp:55,size:24,spacing:0,italic:false,align:'center',pos:68}};
-try{const d=JSON.parse(localStorage.getItem('ve-defaults')||'null');if(d){S=d.S||S;$('cutPause').checked=d.cutPause;$('cutBreath').checked=d.cutBreath;}}catch(e){}
-function hexA(h,op){const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${op/100})`}
-function applyStyle(el,st,text){
- el.textContent=text;el.style.fontFamily=`'${st.font}',sans-serif`;el.style.color=st.color;
- el.style.webkitTextStroke=`${st.bw/4}px ${st.border}`;el.style.paintOrder='stroke fill';
- el.style.textShadow=`0 0 ${st.bw}px ${st.border}`;el.style.letterSpacing=st.spacing+'px';
- el.style.fontStyle=st.italic?'italic':'normal';el.style.textAlign=st.align;el.style.top=st.pos+'%';
- el.style.background=st.bgOn?hexA(st.bg,st.bgOp):'transparent';el.style.fontWeight=900;
- let size=st.size;el.style.fontSize=size+'px';
- const box=$('preview');let guard=0;
- while((el.scrollWidth>box.clientWidth*0.96||el.offsetWidth>box.clientWidth*0.96)&&size>10&&guard++<60){size*=0.94;el.style.fontSize=size+'px';}
-}
-function render(){applyStyle($('titleBox'),S.title,$('title').value||'제목을 입력하세요');
- applyStyle($('subBox'),S.sub,$('subText').value);ready();}
-function ready(){
- const hasV=mode==='talk'?!!$('videoFile').files.length:clipsArr.length>0;
- const hasT=!!$('title').value.trim();
- $('ready').innerHTML=
-  `<span class="${hasV?'ok':'no'}">${hasV?'✓':'✗'} 영상 ${hasV?'준비됨':'없음 — 영상을 넣어 주세요'}</span><br>`+
-  `<span class="${hasT?'ok':'no'}">${hasT?'✓':'✗'} 제목 ${hasT?'준비됨':'없음 — 제목은 필수입니다'}</span><br>`+
-  `<span class="ok">✓ 대본 ${$('script').value.trim()?'있음 — 전사 교정에 사용':'없음 — 자동 전사'}</span>`+
-  (mode==='vlog'?`<br><span class="ok">✓ 보이스오버 ${voBlob||$('voFile').files.length?'준비됨':'없음(선택)'}</span>`:'');
- $('startBtn').disabled=!(hasV&&hasT);return hasV&&hasT;
-}
-function styleForm(){
- const st=S[styleTab];
- $('styleForm').innerHTML=`
- <label>폰트</label><select id="f_font">${FONTS.map(f=>`<option ${f===st.font?'selected':''} style="font-family:'${f}'">${f}</option>`).join('')}</select>
- <div class="small">${FONTS.map(f=>`<span style="font-family:'${f}';font-size:18px;margin-right:10px">${f} 가나다</span>`).join('')}</div>
- <div class="grid2"><div><label>글자 색</label><input type="color" id="f_color" value="${st.color}"></div>
- <div><label>테두리 색</label><input type="color" id="f_border" value="${st.border}"></div></div>
- <label>테두리 두께 <span id="v_bw">${st.bw}</span></label><input type="range" id="f_bw" min="0" max="14" value="${st.bw}">
- <label><input type="checkbox" id="f_bgOn" ${st.bgOn?'checked':''} style="width:auto"> 배경 박스 (가장 긴 줄 기준 하나의 직사각형)</label>
- <div class="grid2"><div><label>박스 색</label><input type="color" id="f_bg" value="${st.bg}"></div>
- <div><label>박스 투명도</label><input type="range" id="f_bgOp" min="0" max="100" value="${st.bgOp}"></div></div>
- <label>크기 <span id="v_size">${st.size}</span></label><input type="range" id="f_size" min="14" max="80" value="${st.size}">
- <label>자간</label><input type="range" id="f_spacing" min="-2" max="10" value="${st.spacing}">
- <label><input type="checkbox" id="f_italic" ${st.italic?'checked':''} style="width:auto"> 기울임</label>
- <label>정렬</label><select id="f_align">${['left','center','right'].map(a=>`<option ${a===st.align?'selected':''}>${a}</option>`).join('')}</select>
- <label>위치 (위에서 %)</label><input type="range" id="f_pos" min="2" max="92" value="${st.pos}">`;
- ['font','color','border','bw','bgOn','bg','bgOp','size','spacing','italic','align','pos'].forEach(k=>{
-  const el=$('f_'+k);el.oninput=()=>{st[k]=el.type==='checkbox'?el.checked:(el.type==='range'?+el.value:el.value);
-   if($('v_'+k))$('v_'+k).textContent=el.value;render();};});
-}
-$('tabT').onclick=()=>{styleTab='title';$('tabT').className='on';$('tabS').className='';styleForm()};
-$('tabS').onclick=()=>{styleTab='sub';$('tabS').className='on';$('tabT').className='';styleForm()};
-$('mTalk').onclick=()=>{mode='talk';$('mTalk').className='on';$('mVlog').className='';$('talkBox').style.display='';$('vlogBox').style.display='none';render()};
-$('mVlog').onclick=()=>{mode='vlog';$('mVlog').className='on';$('mTalk').className='';$('talkBox').style.display='none';$('vlogBox').style.display='';render()};
-$('videoFile').onchange=e=>{if(e.target.files[0]){$('pv').src=URL.createObjectURL(e.target.files[0]);$('pv').play();}render()};
-function drawClips(){$('clipList').innerHTML=clipsArr.map((c,i)=>`<div class="clip">${i+1}. ${c.file.name}
- 시작 <input type="number" value="${c.start}" min="0" step="0.1" onchange="clipsArr[${i}].start=+this.value">초
- 끝 <input type="number" value="${c.end}" min="0" step="0.1" onchange="clipsArr[${i}].end=+this.value">초
- <button class="ghost" onclick="mv(${i},-1)">↑</button><button class="ghost" onclick="mv(${i},1)">↓</button>
- <button class="ghost" onclick="clipsArr.splice(${i},1);drawClips();render()">삭제</button></div>`).join('')||'<p class="small">클립이 없습니다.</p>'}
-function mv(i,d){const j=i+d;if(j<0||j>=clipsArr.length)return;[clipsArr[i],clipsArr[j]]=[clipsArr[j],clipsArr[i]];drawClips()}
-$('clips').onchange=e=>{[...e.target.files].forEach(f=>clipsArr.push({file:f,start:0,end:0}));
- if(clipsArr[0]){$('pv').src=URL.createObjectURL(clipsArr[0].file);$('pv').play();}drawClips();render()};
-$('voFile').onchange=render;
-$('recBtn').onclick=async()=>{if(rec&&rec.state==='recording'){rec.stop();return}
- try{const s=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];rec=new MediaRecorder(s);
- rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{voBlob=new Blob(chunks,{type:'audio/webm'});
- $('recState').textContent='녹음 완료';s.getTracks().forEach(t=>t.stop());render()};
- rec.start();$('recState').textContent='녹음 중… 다시 누르면 정지';}catch(e){$('recState').textContent='마이크를 쓸 수 없습니다';}};
-['title','script','subText'].forEach(id=>$(id).oninput=render);
-$('saveDef').onclick=()=>{localStorage.setItem('ve-defaults',JSON.stringify({S,cutPause:$('cutPause').checked,cutBreath:$('cutBreath').checked}));
- $('defMsg').textContent='기본값으로 저장했습니다.'};
-function makeSRT(){const lines=($('script').value.trim()||$('subText').value).split(/\n+/).filter(Boolean);
- return lines.map((l,i)=>{const f=s=>`00:${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')},000`;
- return `${i+1}\n${f(i*3)} --> ${f(i*3+3)}\n${l}\n`}).join('\n')}
-let jobs=[];
-$('startBtn').onclick=async()=>{
- if(!ready())return;$('prog').style.display='';let p=0;
- const srcFile=mode==='talk'?$('videoFile').files[0]:clipsArr[0].file;
- const job={title:$('title').value.split('\n')[0],url:URL.createObjectURL(srcFile),srt:makeSRT()};
- const iv=setInterval(()=>{p+=10;$('prog').value=p;if(p>=100){clearInterval(iv);$('prog').style.display='none';
-  jobs.unshift(job);drawJobs();}},200);
-};
-function drawJobs(){$('jobs').innerHTML=jobs.map((j,i)=>`<div class="clip"><b>${j.title}</b><br>
- <video src="${j.url}" controls style="width:100%;max-height:300px"></video>
- <button class="ghost" onclick="document.querySelectorAll('#jobs video')[${i}].currentTime=0;document.querySelectorAll('#jobs video')[${i}].play()">처음부터 다시보기</button>
- <a href="${j.url}" download="편집결과.mp4"><button class="ghost">mp4 받기</button></a>
- <button class="ghost" onclick="dlSRT(${i})">SRT 받기</button></div>`).join('')}
-function dlSRT(i){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([jobs[i].srt],{type:'text/plain'}));
- a.download='자막.srt';a.click()}
-styleForm();drawClips();render();
+const FONTS=[['Pretendard','Pretendard (오픈 라이선스)'],['Black Han Sans','Black Han Sans'],['Do Hyeon','Do Hyeon'],['Jua','Jua'],['Noto Sans KR','Noto Sans KR']];
+let mode='talk',clips=[],cues=[],voBlob=null,rendering=false,cancelFlag=false,styleTab='title';
+const styles={title:{font:'Black Han Sans',color:'#ffffff',stroke:'#000000',strokeW:8,box:true,boxColor:'#000000',boxAlpha:0.55,size:64,spacing:0,italic:true,align:'center',pos:12},
+sub:{font:'Pretendard',color:'#ffffff',stroke:'#000000',strokeW:6,box:false,boxColor:'#000000',boxAlpha:0.55,size:40,spacing:0,italic:false,align:'center',pos:72}};
+function log(m){$('log').textContent=m}
+function fmt(t){t=Math.max(0,t||0);const m=Math.floor(t/60),s=t-m*60;return m+':'+s.toFixed(1).padStart(4,'0')}
+function srtTime(t){t=Math.max(0,t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=Math.floor(t%60),ms=Math.round((t-Math.floor(t))*1000);return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(ms).padStart(3,'0')}
+/* ---------- clips ---------- */
+function probeDuration(url){return new Promise((res,rej)=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>res(v.duration);v.onerror=()=>rej(new Error('영상 정보를 읽지 못했습니다'));v.src=url})}
+async function addClipFiles(files){
+ for(const f of files){const url=URL.createObjectURL(f);let dur=0;try{dur=await probeDuration(url)}catch(e){log(e.message+': '+f.name);continue}
+  clips.push({file:f,url,name:f.name,duration:dur,start:0,end:dur});if(mode==='talk')clips=clips.slice(-1)}
+ renderClipList();drawPreview();updateReady()}
+function renderClipList(){$('clipList').innerHTML=clips.map((c,i)=>`<div class="clip"><b>${i+1}. ${c.name}</b> (${fmt(c.duration)})<br>
+ 시작 <input type="number" step="0.1" min="0" value="${c.start}" data-i="${i}" data-k="start"> 끝 <input type="number" step="0.1" min="0" value="${c.end.toFixed(1)}" data-i="${i}" data-k="end">
+ <button class="ghost" data-up="${i}">↑</button><button class="ghost" data-dn="${i}">↓</button><button class="ghost" data-del="${i}">삭제</button></div>`).join('');
+ $('clipList').querySelectorAll('input').forEach(el=>el.onchange=()=>{const c=clips[+el.dataset.i];c[el.dataset.k]=Math.min(Math.max(0,+el.value||0),c.duration);if(c.end<=c.start)c.end=Math.min(c.duration,c.start+0.1);drawPreview();updateReady()});
+ $('clipList').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0)[clips[i-1],clips[i]]=[clips[i],clips[i-1]];renderClipList()});
+ $('clipList').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dn;if(i<clips.length-1)[clips[i+1],clips[i]]=[clips[i],clips[i+1]];renderClipList()});
+ $('clipList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{URL.revokeObjectURL(clips[+b.dataset.del].url);clips.splice(+b.dataset.del,1);renderClipList();drawPreview();updateReady()})}
+$('clipFiles').onchange=e=>addClipFiles([...e.target.files]);
+function setMode(m){mode=m;$('mTalk').classList.toggle('on',m==='talk');$('mVlog').classList.toggle('on',m==='vlog');
+ $('voBox').style.display=m==='vlog'?'block':'none';$('clipFiles').multiple=m==='vlog';
+ $('clipLabel').textContent=m==='vlog'?'클립 추가 (여러 개, 순서·자르기 가능)':'영상 파일 (토킹헤드: 1개)';
+ if(m==='talk'&&clips.length>1){clips.slice(0,-1).forEach(c=>URL.revokeObjectURL(c.url));clips=clips.slice(-1);renderClipList()}updateReady()}
+$('mTalk').onclick=()=>setMode('talk');$('mVlog').onclick=()=>setMode('vlog');
+$('voFile').onchange=e=>{voBlob=e.target.files[0]||null;updateReady()};
+let micRec=null,micChunks=[];
+$('recBtn').onclick=async()=>{if(micRec&&micRec.state==='recording'){micRec.stop();return}
+ try{const st=await navigator.mediaDevices.getUserMedia({audio:true});micChunks=[];micRec=new MediaRecorder(st);
+ micRec.ondataavailable=e=>micChunks.push(e.data);micRec.onstop=()=>{voBlob=new Blob(micChunks,{type:micRec.mimeType});st.getTracks().forEach(t=>t.stop());$('recState').textContent='녹음 완료';updateReady()};
+ micRec.start();$('recState').textContent='녹음 중… 다시 누르면 정지'}catch(e){$('recState').textContent='마이크를 쓰지 못했습니다: '+e.message}};
+/* ---------- cues ---------- */
+function estOutDuration(){return clips.reduce((a,c)=>a+Math.max(0,c.end-c.start),0)}
+function makeCues(totalOverride){const lines=$('script').value.split('\n').map(s=>s.trim()).filter(Boolean);const total=totalOverride||estOutDuration()||lines.length*2;
+ const weights=lines.map(l=>Math.max(4,l.length));const sum=weights.reduce((a,b)=>a+b,0)||1;let t=0;
+ cues=lines.map((text,i)=>{const d=total*weights[i]/sum;const c={start:t,end:t+d,text};t+=d;return c});renderCues();drawPreview()}
+function renderCues(){$('cueList').innerHTML=cues.map((c,i)=>`<div class="cue"><input type="number" step="0.1" value="${c.start.toFixed(1)}" data-i="${i}" data-k="start">
+ <input type="number" step="0.1" value="${c.end.toFixed(1)}" data-i="${i}" data-k="end"> <input type="text" value="${c.text.replace(/"/g,'&quot;')}" data-i="${i}" data-k="text">
+ <button class="ghost" data-cdel="${i}">삭제</button></div>`).join('');
+ $('cueList').querySelectorAll('input').forEach(el=>el.onchange=()=>{const c=cues[+el.dataset.i];c[el.dataset.k]=el.dataset.k==='text'?el.value:(+el.value||0);drawPreview()});
+ $('cueList').querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{cues.splice(+b.dataset.cdel,1);renderCues()})}
+$('makeCues').onclick=makeCues;
+function buildSRT(list){return list.map((c,i)=>`${i+1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join('\n')}
+/* ---------- styles UI ---------- */
+function styleForm(){const s=styles[styleTab];$('styleBox').innerHTML=`
+ <label>폰트</label><select id="stFont">${FONTS.map(([v,n])=>`<option value="${v}" ${s.font===v?'selected':''} style="font-family:'${v}'">${n} — 가나다 ABC 123</option>`).join('')}</select>
+ <div class="grid2"><div><label>글자 색</label><input type="color" id="stColor" value="${s.color}"></div>
+ <div><label>테두리 색</label><input type="color" id="stStroke" value="${s.stroke}"></div></div>
+ <div class="grid2"><div><label>테두리 두께</label><input type="range" id="stStrokeW" min="0" max="20" value="${s.strokeW}"></div>
+ <div><label>크기</label><input type="range" id="stSize" min="20" max="120" value="${s.size}"></div></div>
+ <div class="grid2"><div><label>자간</label><input type="range" id="stSpacing" min="-2" max="12" value="${s.spacing}"></div>
+ <div><label>위치 (위에서 %)</label><input type="range" id="stPos" min="2" max="92" value="${s.pos}"></div></div>
+ <label><input type="checkbox" id="stBox" ${s.box?'checked':''}> 배경 박스</label>
+ <div class="grid2"><div><label>박스 색</label><input type="color" id="stBoxColor" value="${s.boxColor}"></div>
+ <div><label>박스 진하기</label><input type="range" id="stBoxAlpha" min="0" max="1" step="0.05" value="${s.boxAlpha}"></div></div>
+ <label><input type="checkbox" id="stItalic" ${s.italic?'checked':''}> 기울임</label>
+ <label>정렬</label><select id="stAlign"><option value="left" ${s.align==='left'?'selected':''}>왼쪽</option><option value="center" ${s.align==='center'?'selected':''}>가운데</option><option value="right" ${s.align==='right'?'selected':''}>오른쪽</option></select>`;
+ const bind=(id,k,fn)=>{$(id).oninput=e=>{s[k]=fn?fn(e.target):e.target.value;drawPreview()}};
+ bind('stFont','font');bind('stColor','color');bind('stStroke','stroke');bind('stStrokeW','strokeW',t=>+t.value);
+ bind('stSize','size',t=>+t.value);bind('stSpacing','spacing',t=>+t.value);bind('stPos','pos',t=>+t.value);
+ bind('stBox','box',t=>t.checked);bind('stBoxColor','boxColor');bind('stBoxAlpha','boxAlpha',t=>+t.value);
+ bind('stItalic','italic',t=>t.checked);bind('stAlign','align')}
+$('tabTitle').onclick=()=>{styleTab='title';$('tabTitle').classList.add('on');$('tabSub').classList.remove('on');styleForm()};
+$('tabSub').onclick=()=>{styleTab='sub';$('tabSub').classList.add('on');$('tabTitle').classList.remove('on');styleForm()};
+/* ---------- drawing ---------- */
+function hexA(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+function drawTextBlock(ctx,lines,s,W,H){
+ lines=lines.filter(l=>l.trim());if(!lines.length)return;
+ const scale=W/540;let size=s.size*scale;const maxW=W*0.92;
+ const setFont=()=>{ctx.font=`${s.italic?'italic ':''}900 ${size}px '${s.font}',sans-serif`;try{ctx.letterSpacing=(s.spacing*scale)+'px'}catch(e){}};
+ setFont();let widths=lines.map(l=>ctx.measureText(l).width);let widest=Math.max(...widths);
+ if(widest>maxW){size*=maxW/widest;setFont();widths=lines.map(l=>ctx.measureText(l).width);widest=Math.max(...widths)}
+ const lh=size*1.18,padX=size*0.35,padY=size*0.22,boxW=widest+padX*2,boxH=lh*lines.length+padY*2;
+ let x=s.align==='left'?W*0.04:s.align==='right'?W*0.96-boxW:(W-boxW)/2;
+ x=Math.max(0,Math.min(x,W-boxW));const y=Math.min(H*s.pos/100,H-boxH);
+ if(s.box){ctx.fillStyle=hexA(s.boxColor,s.boxAlpha);ctx.beginPath();ctx.roundRect(x,y,boxW,boxH,size*0.18);ctx.fill()}
+ ctx.textBaseline='top';ctx.lineJoin='round';
+ lines.forEach((l,i)=>{const tx=s.align==='left'?x+padX:s.align==='right'?x+boxW-padX-widths[i]:x+(boxW-widths[i])/2;
+  const ty=y+padY+i*lh;if(s.strokeW>0){ctx.strokeStyle=s.stroke;ctx.lineWidth=s.strokeW*scale*(size/(s.size*scale));ctx.strokeText(l,tx,ty)}
+  ctx.fillStyle=s.color;ctx.fillText(l,tx,ty)});try{ctx.letterSpacing='0px'}catch(e){}}
+function drawFrame(ctx,W,H,video,subText){
+ if(video&&video.readyState>=2&&video.videoWidth){const vr=video.videoWidth/video.videoHeight,cr=W/H;let sw,sh,sx,sy;
+  if(vr>cr){sh=video.videoHeight;sw=sh*cr;sx=(video.videoWidth-sw)/2;sy=0}else{sw=video.videoWidth;sh=sw/cr;sx=0;sy=(video.videoHeight-sh)/2}
+  ctx.drawImage(video,sx,sy,sw,sh,0,0,W,H)}
+ else{const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#3a4a7a');g.addColorStop(.6,'#7a3a5e');g.addColorStop(1,'#c96a3a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+ drawTextBlock(ctx,$('title').value.split('\n').slice(0,2),styles.title,W,H);
+ if(subText)drawTextBlock(ctx,[subText],styles.sub,W,H)}
+let pvVideo=null;
+async function drawPreview(){const cv=$('pv'),ctx=cv.getContext('2d');
+ if(clips.length&&(!pvVideo||pvVideo.dataset.url!==clips[0].url)){pvVideo=document.createElement('video');pvVideo.muted=true;pvVideo.playsInline=true;
+  pvVideo.dataset.url=clips[0].url;pvVideo.src=clips[0].url;await new Promise(r=>{pvVideo.onloadeddata=r;pvVideo.onerror=r;setTimeout(r,1500)});
+  try{pvVideo.currentTime=Math.min(clips[0].start+0.1,clips[0].duration-0.05)}catch(e){}
+  await new Promise(r=>{pvVideo.onseeked=r;setTimeout(r,800)})}
+ const sub=cues.length?cues[0].text:($('script').value.split('\n').find(l=>l.trim())||'자막은 이렇게 한 줄씩 나옵니다');
+ drawFrame(ctx,cv.width,cv.height,clips.length?pvVideo:null,sub)}
+['title','script'].forEach(id=>$(id).addEventListener('input',()=>{drawPreview();updateReady()}));
+/* ---------- silence analysis ---------- */
+async function keepSegments(clip,actx){
+ const base={s:clip.start,e:clip.end};
+ if(!$('cutSilence').checked)return[base];
+ try{const buf=await clip.file.arrayBuffer();const audio=await actx.decodeAudioData(buf.slice(0));
+  const ch=audio.getChannelData(0),sr=audio.sampleRate,win=Math.floor(sr*0.05);
+  const thr=Math.pow(10,(+$('silDb').value||-42)/20),pad=+$('silPad').value||0;
+  const loud=[];for(let i=0;i+win<=ch.length;i+=win){let sum=0;for(let j=i;j<i+win;j+=4)sum+=ch[j]*ch[j];
+   loud.push(Math.sqrt(sum/(win/4))>thr)}
+  const segs=[];let st=null;
+  loud.forEach((l,i)=>{if(l&&st===null)st=i*0.05;if(!l&&st!==null){segs.push({s:Math.max(0,st-pad),e:i*0.05+pad});st=null}});
+  if(st!==null)segs.push({s:Math.max(0,st-pad),e:audio.duration});
+  const merged=[];segs.forEach(sg=>{const last=merged[merged.length-1];
+   if(last&&sg.s-last.e<0.25)last.e=sg.e;else merged.push({...sg})});
+  const cut=merged.map(sg=>({s:Math.max(sg.s,clip.start),e:Math.min(sg.e,clip.end)})).filter(sg=>sg.e-sg.s>0.08);
+  return cut.length?cut:[base];
+ }catch(e){log('무음 분석을 못 해 원본 구간을 그대로 씁니다: '+clip.name);return[base]}}
+/* ---------- render ---------- */
+function pickMime(){const list=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+ for(const m of list)if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return ''}
+function seekTo(v,t){return new Promise(res=>{const done=()=>{v.removeEventListener('seeked',done);res()};
+ v.addEventListener('seeked',done);v.currentTime=t;setTimeout(done,1200)})}
+async function render(){
+ if(rendering)return;if(!clips.length||!$('title').value.trim()){updateReady();return}
+ rendering=true;cancelFlag=false;$('renderBtn').disabled=true;$('prog').style.display='block';$('cancelBtn').style.display='inline-block';
+ try{
+  await document.fonts.ready;
+  const[W,H]=$('outRes').value.split('x').map(Number);
+  const actx=new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
+  log('무음 구간 분석 중…');const segments=[];let outT=0;
+  for(const clip of clips){const keeps=await keepSegments(clip,actx);
+   for(const k of keeps){segments.push({clip,s:k.s,e:k.e,outStart:outT});outT+=k.e-k.s}}
+  const total=outT;if(total<=0)throw new Error('출력 구간이 없습니다');
+  if($('script').value.trim())makeCues(total);else if(cues.length&&estOutDuration()>0){const r=total/estOutDuration();cues=cues.map(c=>({start:c.start*r,end:c.end*r,text:c.text}))}
+  const outCues=cues.map(c=>({...c})).filter(c=>c.text.trim());
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');
+  const v=$('work');v.muted=false;v.playsInline=true;
+  if(!v._srcNode){v._srcNode=actx.createMediaElementSource(v)}
+  const srcGain=actx.createGain();const dest=actx.createMediaStreamDestination();
+  v._srcNode.disconnect();v._srcNode.connect(srcGain);srcGain.connect(dest);srcGain.connect(actx.destination);
+  let voEl=null,voGain=null;
+  const hasVO=mode==='vlog'&&voBlob;
+  srcGain.gain.value=hasVO?($('voMode').value==='replace'?0:+$('srcVol').value):1;
+  if(hasVO){voEl=$('voAudio');voEl.src=URL.createObjectURL(voBlob);
+   if(!voEl._srcNode)voEl._srcNode=actx.createMediaElementSource(voEl);
+   voGain=actx.createGain();voGain.gain.value=+$('voVol').value;
+   voEl._srcNode.disconnect();voEl._srcNode.connect(voGain);voGain.connect(dest);voGain.connect(actx.destination)}
+  const stream=new MediaStream([...canvas.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+  const mime=pickMime();const rec=new MediaRecorder(stream,{mimeType:mime||undefined,videoBitsPerSecond:W>=2160?45000000:W>=1080?16000000:8000000,audioBitsPerSecond:192000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const stopped=new Promise(r=>rec.onstop=r);
+  drawFrame(ctx,W,H,null,'');rec.start(250);rec.pause();
+  if(voEl){voEl.currentTime=0;await voEl.play().catch(()=>{})}
+  const t0=performance.now();
+  for(const seg of segments){if(cancelFlag)break;
+   if(v.dataset.url!==seg.clip.url){v.src=seg.clip.url;v.dataset.url=seg.clip.url;
+    await new Promise(r=>{v.onloadeddata=r;v.onerror=r;setTimeout(r,2000)})}
+   await seekTo(v,seg.s);drawFrame(ctx,W,H,v,'');if(rec.state==='paused')rec.resume();await v.play().catch(()=>{});
+   await new Promise(resolve=>{const tick=()=>{if(cancelFlag||v.currentTime>=seg.e||v.ended){resolve();return}
+     const outNow=seg.outStart+(v.currentTime-seg.s);
+     const cue=outCues.find(c=>outNow>=c.start&&outNow<c.end);
+     drawFrame(ctx,W,H,v,cue?cue.text:'');$('prog').value=Math.min(1,outNow/total);
+     log(`렌더링 중 ${fmt(outNow)} / ${fmt(total)}`);requestAnimationFrame(tick)};tick()});
+   v.pause();if(rec.state==='recording')rec.pause()}
+  if(voEl)voEl.pause();if(rec.state==='paused')rec.resume();rec.stop();await stopped;
+  const type=rec.mimeType||mime||'video/webm';const ext=type.includes('mp4')?'mp4':'webm';
+  const blob=new Blob(chunks,{type});
+  if(cancelFlag){log('취소했습니다')}else addJob(blob,ext,outCues,total,W,H);
+  log(`완료: ${fmt(total)} · ${W}×${H} · ${type} · ${(blob.size/1048576).toFixed(1)}MB`);
+  await actx.close().catch(()=>{});
+ }catch(e){log('오류: '+e.message);console.error(e)}
+ rendering=false;$('renderBtn').disabled=false;$('cancelBtn').style.display='none';updateReady()}
+function addJob(blob,ext,outCues,total,W,H){
+ const url=URL.createObjectURL(blob);const srt=buildSRT(outCues);
+ const srtUrl=URL.createObjectURL(new Blob([srt],{type:'text/plain;charset=utf-8'}));
+ const name=($('title').value.trim().split('\n')[0]||'편집결과').replace(/[\\/:*?"<>|]/g,'');
+ const div=document.createElement('div');div.className='job';
+ div.innerHTML=`<b>${name}</b> <span class="small">${fmt(total)} · ${W}×${H} · ${blob.type}</span>
+ <video class="result" controls playsinline src="${url}"></video>
+ <button class="ghost replay">처음부터 다시보기</button>
+ <a class="dl" href="${url}" download="${name}.${ext}">${ext.toUpperCase()} 받기</a>
+ <a class="dl" href="${srtUrl}" download="${name}.srt">SRT 받기</a>`;
+ div.querySelector('.replay').onclick=()=>{const vd=div.querySelector('video');vd.currentTime=0;vd.play()};
+ const jobs=$('jobs');if(jobs.querySelector('p'))jobs.innerHTML='';jobs.prepend(div);
+ window._lastJob={blob,ext,srt,total,W,H,type:blob.type}}
+$('renderBtn').onclick=render;$('cancelBtn').onclick=()=>{cancelFlag=true};
+/* ---------- ready / defaults ---------- */
+function updateReady(){const hasVideo=clips.length>0,hasTitle=!!$('title').value.trim();
+ $('ready').innerHTML=`<span class="${hasVideo?'ok':'no'}">${hasVideo?'✓ 영상 '+clips.length+'개 준비됨':'✗ 영상이 없습니다 — 영상 파일을 넣어 주세요'}</span><br>
+ <span class="${hasTitle?'ok':'no'}">${hasTitle?'✓ 제목 준비됨':'✗ 제목이 비어 있습니다 — 제목은 필수입니다'}</span><br>
+ <span class="ok">✓ ${$('script').value.trim()?'대본으로 자막을 만듭니다':'대본 없음 — 자막 없이 렌더링합니다'}</span>`;
+ $('renderBtn').disabled=rendering||!hasVideo||!hasTitle}
+$('saveDef').onclick=()=>{const d={styles,cutSilence:$('cutSilence').checked,silDb:$('silDb').value,silPad:$('silPad').value,outRes:$('outRes').value,voMode:$('voMode').value};
+ localStorage.setItem('videoEditorDefaults',JSON.stringify(d));$('defMsg').textContent='기본값으로 저장했습니다'};
+function loadDef(){try{const d=JSON.parse(localStorage.getItem('videoEditorDefaults'));if(!d)return;
+ Object.assign(styles.title,d.styles.title);Object.assign(styles.sub,d.styles.sub);
+ $('cutSilence').checked=d.cutSilence;$('silDb').value=d.silDb;$('silPad').value=d.silPad;$('outRes').value=d.outRes;$('voMode').value=d.voMode}catch(e){}}
+loadDef();styleForm();drawPreview();updateReady();
+window.VideoEditor={addClipFiles,setMode,render,makeCues,buildSRT,getState:()=>({clips:clips.length,cues:cues.length,last:window._lastJob||null})};
 </script></body></html>
