@@ -8,7 +8,7 @@ header{padding:16px 20px;background:#1d2029;display:flex;justify-content:space-b
 .wrap{display:grid;grid-template-columns:1fr 400px 1fr;gap:16px;padding:16px;max-width:1550px;margin:auto}@media(max-width:1050px){.wrap{grid-template-columns:1fr}}
 .card{background:#1d2029;border:1px solid #333745;border-radius:14px;padding:16px;margin-bottom:16px}h3{margin:4px 0 10px}
 label{display:block;font-size:14px;margin:10px 0 4px;color:#c9cdd8}input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #444a5c;background:#12141a;color:#fff;font-size:16px}
-input[type=checkbox],input[type=color]{width:auto}input[type=color]{height:40px;padding:2px}
+input[type=checkbox]{width:auto}input[type=color]{width:72px;min-width:64px;height:40px;padding:2px;cursor:pointer}
 button{background:#5b6cff;color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer;margin:4px 2px}
 button.ghost{background:#2c303d}button:disabled{opacity:.45;cursor:not-allowed}.mode,.tabs{display:flex;gap:8px}.mode button,.tabs button{flex:1;background:#2c303d}.mode button.on,.tabs button.on{background:#5b6cff}
 #pv{width:100%;aspect-ratio:9/16;background:#222;border-radius:14px;display:block}
@@ -58,6 +58,7 @@ const FONTS=[['Pretendard','Pretendard (오픈 라이선스)'],['Black Han Sans'
 let mode='talk',clips=[],cues=[],cuesEdited=false,voBlob=null,rendering=false,cancelFlag=false,styleTab='title';
 const styles={title:{font:'Black Han Sans',color:'#ffffff',stroke:'#000000',strokeW:8,box:true,boxColor:'#000000',boxAlpha:0.55,size:64,spacing:0,italic:true,align:'center',pos:12},
 sub:{font:'Pretendard',color:'#ffffff',stroke:'#000000',strokeW:6,box:false,boxColor:'#000000',boxAlpha:0.55,size:40,spacing:0,italic:false,align:'center',pos:72}};
+function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function log(m){$('log').textContent=m}
 function fmt(t){t=Math.max(0,t||0);const m=Math.floor(t/60),s=t-m*60;return m+':'+s.toFixed(1).padStart(4,'0')}
 function srtTime(t){t=Math.max(0,t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=Math.floor(t%60),ms=Math.round((t-Math.floor(t))*1000);return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(ms).padStart(3,'0')}
@@ -67,7 +68,7 @@ async function addClipFiles(files){
  for(const f of files){const url=URL.createObjectURL(f);let dur=0;try{dur=await probeDuration(url)}catch(e){log(e.message+': '+f.name);continue}
   clips.push({file:f,url,name:f.name,duration:dur,start:0,end:dur});if(mode==='talk')clips=clips.slice(-1)}
  renderClipList();drawPreview();updateReady()}
-function renderClipList(){$('clipList').innerHTML=clips.map((c,i)=>`<div class="clip"><b>${i+1}. ${c.name}</b> (${fmt(c.duration)})<br>
+function renderClipList(){$('clipList').innerHTML=clips.map((c,i)=>`<div class="clip"><b>${i+1}. ${esc(c.name)}</b> (${fmt(c.duration)})<br>
  시작 <input type="number" step="0.1" min="0" value="${c.start}" data-i="${i}" data-k="start"> 끝 <input type="number" step="0.1" min="0" value="${c.end.toFixed(1)}" data-i="${i}" data-k="end">
  <button class="ghost" data-up="${i}">↑</button><button class="ghost" data-dn="${i}">↓</button><button class="ghost" data-del="${i}">삭제</button></div>`).join('');
  $('clipList').querySelectorAll('input').forEach(el=>el.onchange=()=>{const c=clips[+el.dataset.i];c[el.dataset.k]=Math.min(Math.max(0,+el.value||0),c.duration);if(c.end<=c.start)c.end=Math.min(c.duration,c.start+0.1);drawPreview();updateReady()});
@@ -92,11 +93,11 @@ function makeCues(totalOverride){const lines=$('script').value.split('\n').map(s
  const weights=lines.map(l=>Math.max(4,l.length));const sum=weights.reduce((a,b)=>a+b,0)||1;let t=0;
  cues=lines.map((text,i)=>{const d=total*weights[i]/sum;const c={start:t,end:t+d,text};t+=d;return c});cuesEdited=false;renderCues();drawPreview()}
 function renderCues(){$('cueList').innerHTML=cues.map((c,i)=>`<div class="cue"><input type="number" step="0.1" value="${c.start.toFixed(1)}" data-i="${i}" data-k="start">
- <input type="number" step="0.1" value="${c.end.toFixed(1)}" data-i="${i}" data-k="end"> <input type="text" value="${c.text.replace(/"/g,'&quot;')}" data-i="${i}" data-k="text">
+ <input type="number" step="0.1" value="${c.end.toFixed(1)}" data-i="${i}" data-k="end"> <input type="text" value="${esc(c.text)}" data-i="${i}" data-k="text">
  <button class="ghost" data-cdel="${i}">삭제</button></div>`).join('');
  $('cueList').querySelectorAll('input').forEach(el=>el.onchange=()=>{const c=cues[+el.dataset.i];c[el.dataset.k]=el.dataset.k==='text'?el.value:(+el.value||0);cuesEdited=true;drawPreview()});
  $('cueList').querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{cues.splice(+b.dataset.cdel,1);cuesEdited=true;renderCues();drawPreview()})}
-$('makeCues').onclick=makeCues;
+$('makeCues').onclick=()=>makeCues();
 function buildSRT(list){return list.map((c,i)=>`${i+1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join('\n')}
 /* ---------- styles UI ---------- */
 function styleForm(){const s=styles[styleTab];$('styleBox').innerHTML=`
@@ -113,7 +114,7 @@ function styleForm(){const s=styles[styleTab];$('styleBox').innerHTML=`
  <label><input type="checkbox" id="stItalic" ${s.italic?'checked':''}> 기울임</label>
  <label>정렬</label><select id="stAlign"><option value="left" ${s.align==='left'?'selected':''}>왼쪽</option><option value="center" ${s.align==='center'?'selected':''}>가운데</option><option value="right" ${s.align==='right'?'selected':''}>오른쪽</option></select>`;
  const bind=(id,k,fn)=>{$(id).oninput=e=>{s[k]=fn?fn(e.target):e.target.value;drawPreview()}};
- bind('stFont','font');bind('stColor','color');bind('stStroke','stroke');bind('stStrokeW','strokeW',t=>+t.value);
+ bind('stFont','font');$('stFont').addEventListener('change',()=>loadFonts().then(drawPreview));bind('stColor','color');bind('stStroke','stroke');bind('stStrokeW','strokeW',t=>+t.value);
  bind('stSize','size',t=>+t.value);bind('stSpacing','spacing',t=>+t.value);bind('stPos','pos',t=>+t.value);
  bind('stBox','box',t=>t.checked);bind('stBoxColor','boxColor');bind('stBoxAlpha','boxAlpha',t=>+t.value);
  bind('stItalic','italic',t=>t.checked);bind('stAlign','align')}
@@ -140,10 +141,11 @@ function drawFrame(ctx,W,H,video,subText){
   if(vr>cr){sh=video.videoHeight;sw=sh*cr;sx=(video.videoWidth-sw)/2;sy=0}else{sw=video.videoWidth;sh=sw/cr;sx=0;sy=(video.videoHeight-sh)/2}
   ctx.drawImage(video,sx,sy,sw,sh,0,0,W,H)}
  else{const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#3a4a7a');g.addColorStop(.6,'#7a3a5e');g.addColorStop(1,'#c96a3a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
- drawTextBlock(ctx,$('title').value.split('\n').slice(0,2),styles.title,W,H);
+ drawTextBlock(ctx,($('title').value.trim()?$('title').value.split('\n').slice(0,2):['제목을 입력하세요','미리보기 샘플']),styles.title,W,H);
  if(subText)drawTextBlock(ctx,[subText],styles.sub,W,H)}
 let pvVideo=null;
-async function drawPreview(){const cv=$('pv'),ctx=cv.getContext('2d');
+async function loadFonts(){try{await Promise.race([Promise.all(FONTS.map(([f])=>document.fonts.load(`900 40px '${f}'`,'가나다ABC123'))),new Promise(r=>setTimeout(r,2000))])}catch(e){}}
+async function drawPreview(){loadFonts();const cv=$('pv'),ctx=cv.getContext('2d');
  if(clips.length&&(!pvVideo||pvVideo.dataset.url!==clips[0].url)){pvVideo=document.createElement('video');pvVideo.muted=true;pvVideo.playsInline=true;
   pvVideo.dataset.url=clips[0].url;pvVideo.src=clips[0].url;await new Promise(r=>{pvVideo.onloadeddata=r;pvVideo.onerror=r;setTimeout(r,1500)});
   try{pvVideo.currentTime=Math.min(clips[0].start+0.1,clips[0].duration-0.05)}catch(e){}
@@ -177,7 +179,7 @@ async function render(){
  if(rendering)return;if(!clips.length||!$('title').value.trim()){updateReady();return}
  rendering=true;cancelFlag=false;$('renderBtn').disabled=true;$('prog').style.display='block';$('cancelBtn').style.display='inline-block';
  try{
-  await document.fonts.ready;
+  await loadFonts();await document.fonts.ready;
   const[W,H]=$('outRes').value.split('x').map(Number);
   const actx=new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
   log('무음 구간 분석 중…');const segments=[];let outT=0;
@@ -193,7 +195,7 @@ async function render(){
   let voEl=null,voGain=null;
   const hasVO=mode==='vlog'&&voBlob;
   srcGain.gain.value=hasVO?($('voMode').value==='replace'?0:+$('srcVol').value):1;
-  if(hasVO){voEl=document.createElement('audio');voEl.src=URL.createObjectURL(voBlob);voEl._srcNode=actx.createMediaElementSource(voEl);
+  if(hasVO){voEl=document.createElement('audio');voEl.src=URL.createObjectURL(voBlob);voEl.dataset.objUrl=voEl.src;voEl._srcNode=actx.createMediaElementSource(voEl);
    voGain=actx.createGain();voGain.gain.value=+$('voVol').value;
    voEl._srcNode.disconnect();voEl._srcNode.connect(voGain);voGain.connect(dest);if($('monitor').checked)voGain.connect(actx.destination)}
   const stream=new MediaStream([...canvas.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
@@ -213,7 +215,7 @@ async function render(){
      drawFrame(ctx,W,H,v,cue?cue.text:'');$('prog').value=Math.min(1,outNow/total);
      log(`렌더링 중 ${fmt(outNow)} / ${fmt(total)}`);requestAnimationFrame(tick)};tick()});
    v.pause();if(rec.state==='recording')rec.pause()}
-  if(voEl)voEl.pause();if(rec.state==='paused')rec.resume();rec.stop();await stopped;
+  if(voEl){voEl.pause();if(voEl.dataset.objUrl)URL.revokeObjectURL(voEl.dataset.objUrl)}if(rec.state==='paused')rec.resume();rec.stop();await stopped;
   const type=rec.mimeType||mime||'video/webm';const ext=type.includes('mp4')?'mp4':'webm';
   const blob=new Blob(chunks,{type});
   if(cancelFlag){log('취소했습니다')}else{addJob(blob,ext,outCues,total,W,H);log(`완료: ${fmt(total)} · ${W}×${H} · ${type} · ${(blob.size/1048576).toFixed(1)}MB`)}
@@ -225,7 +227,7 @@ function addJob(blob,ext,outCues,total,W,H){
  const srtUrl=URL.createObjectURL(new Blob([srt],{type:'text/plain;charset=utf-8'}));
  const name=($('title').value.trim().split('\n')[0]||'편집결과').replace(/[\\/:*?"<>|]/g,'');
  const div=document.createElement('div');div.className='job';
- div.innerHTML=`<b>${name}</b> <span class="small">${fmt(total)} · ${W}×${H} · ${blob.type}</span>
+ div.innerHTML=`<b>${esc(name)}</b> <span class="small">${fmt(total)} · ${W}×${H} · ${blob.type}</span>
  <video class="result" controls playsinline src="${url}"></video>
  <button class="ghost replay">처음부터 다시보기</button>
  <a class="dl" href="${url}" download="${name}.${ext}">${ext.toUpperCase()} 받기</a>
@@ -245,6 +247,6 @@ $('saveDef').onclick=()=>{const d={styles,cutSilence:$('cutSilence').checked,sil
 function loadDef(){try{const d=JSON.parse(localStorage.getItem('videoEditorDefaults'));if(!d)return;
  Object.assign(styles.title,d.styles.title);Object.assign(styles.sub,d.styles.sub);
  $('cutSilence').checked=d.cutSilence;$('silDb').value=d.silDb;$('silPad').value=d.silPad;$('outRes').value=d.outRes;$('voMode').value=d.voMode;if(d.monitor!==undefined)$('monitor').checked=d.monitor}catch(e){}}
-loadDef();styleForm();drawPreview();updateReady();
+loadDef();styleForm();loadFonts().then(drawPreview);drawPreview();updateReady();
 window.VideoEditor={addClipFiles,setMode,render,makeCues,buildSRT,getState:()=>({clips:clips.length,cues:cues.length,last:window._lastJob||null})};
 </script></body></html>
