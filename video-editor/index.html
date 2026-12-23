@@ -14,6 +14,7 @@ button.ghost{background:#2c303d}button:disabled{opacity:.45;cursor:not-allowed}.
 #pv{width:100%;aspect-ratio:9/16;background:#222;border-radius:14px;display:block}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.small{font-size:13px;color:#aab0c0;line-height:1.6}.ok{color:#7ee2a0}.no{color:#ff9a9a}
 .clip,.cue,.job{background:#12141a;border:1px solid #333745;border-radius:10px;padding:8px;margin:6px 0;font-size:14px}
+.clip{cursor:pointer}.clip.sel{border:2px solid #5b6cff;background:#232a4d;box-shadow:0 0 0 2px rgba(91,108,255,.35)}
 .clip input,.cue input{width:76px;display:inline-block;padding:5px}.cue input[type=text]{width:calc(100% - 190px);min-width:120px}
 progress{width:100%;height:22px}video.result{width:100%;max-height:420px;background:#000;border-radius:10px}
 a.dl{display:inline-block;background:#2c9e5f;color:#fff;padding:10px 14px;border-radius:10px;text-decoration:none;font-weight:700;margin:4px 2px}
@@ -61,7 +62,7 @@ a.dl{display:inline-block;background:#2c9e5f;color:#fff;padding:10px 14px;border
 'use strict';
 const $=id=>document.getElementById(id);
 const FONTS=[['Pretendard','Pretendard (오픈 라이선스)'],['Black Han Sans','Black Han Sans'],['Do Hyeon','Do Hyeon'],['Jua','Jua'],['Noto Sans KR','Noto Sans KR']];
-let mode='talk',clips=[],cues=[],cuesEdited=false,voBlob=null,bgmBlob=null,rendering=false,cancelFlag=false,styleTab='title';
+let mode='talk',clips=[],selClip=0,cues=[],cuesEdited=false,voBlob=null,bgmBlob=null,rendering=false,cancelFlag=false,styleTab='title';
 const styles={title:{font:'Black Han Sans',color:'#ffffff',stroke:'#000000',strokeW:8,box:true,boxColor:'#000000',boxAlpha:0.55,size:64,spacing:0,italic:true,align:'center',pos:12},
 sub:{font:'Pretendard',color:'#ffffff',stroke:'#000000',strokeW:6,box:false,boxColor:'#000000',boxAlpha:0.55,size:40,spacing:0,italic:false,align:'center',pos:72}};
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -91,19 +92,20 @@ async function addClipFiles(files){
   }else{let dur=0;try{dur=await probeDuration(url)}catch(e){log(e.message+': '+f.name);continue}
    clips.push({file:f,url,name:f.name,duration:dur,start:0,end:dur})}
   if(mode==='talk')clips=clips.slice(-1)}
- renderClipList();drawPreview();updateReady()}
-function renderClipList(){$('clipList').innerHTML=clips.map((c,i)=>`<div class="clip"><b>${i+1}. ${esc(c.name)}</b> (${c.isImage?'이미지 · ':''}${fmt(c.end-c.start)})<br>
+ selClip=Math.max(0,clips.length-1);renderClipList();drawPreview();updateReady()}
+function renderClipList(){selClip=clips.length?Math.max(0,Math.min(selClip,clips.length-1)):0;$('clipList').innerHTML=clips.map((c,i)=>`<div class="clip${i===selClip?' sel':''}" data-sel="${i}" title="클릭하면 미리보기"><b>${i+1}. ${esc(c.name)}</b> (${c.isImage?'이미지 · ':''}${fmt(c.end-c.start)})<br>
  시작 <input type="number" step="0.1" min="0" value="${c.start}" data-i="${i}" data-k="start"> 끝 <input type="number" step="0.1" min="0" value="${c.end.toFixed(1)}" data-i="${i}" data-k="end">
  <button class="ghost" data-up="${i}">↑</button><button class="ghost" data-dn="${i}">↓</button><button class="ghost" data-del="${i}">삭제</button></div>`).join('');
+ $('clipList').querySelectorAll('[data-sel]').forEach(el=>el.onclick=e=>{if(e.target.closest('input,button'))return;selClip=+el.dataset.sel;renderClipList();drawPreview()});
  $('clipList').querySelectorAll('input').forEach(el=>el.onchange=()=>{const c=clips[+el.dataset.i];let v=Math.max(0,+el.value||0);if(c.isImage){c[el.dataset.k]=Math.min(v,120);c.duration=Math.max(c.duration,c.end)}else c[el.dataset.k]=Math.min(v,c.duration);if(c.end<=c.start)c.end=c.isImage?c.start+0.5:Math.min(c.duration,c.start+0.1);drawPreview();updateReady()});
- $('clipList').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0)[clips[i-1],clips[i]]=[clips[i],clips[i-1]];renderClipList();drawPreview()});
- $('clipList').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dn;if(i<clips.length-1)[clips[i+1],clips[i]]=[clips[i],clips[i+1]];renderClipList();drawPreview()});
- $('clipList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{URL.revokeObjectURL(clips[+b.dataset.del].url);clips.splice(+b.dataset.del,1);renderClipList();drawPreview();updateReady()})}
+ $('clipList').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0){[clips[i-1],clips[i]]=[clips[i],clips[i-1]];if(selClip===i)selClip=i-1;else if(selClip===i-1)selClip=i}renderClipList();drawPreview()});
+ $('clipList').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dn;if(i<clips.length-1){[clips[i+1],clips[i]]=[clips[i],clips[i+1]];if(selClip===i)selClip=i+1;else if(selClip===i+1)selClip=i}renderClipList();drawPreview()});
+ $('clipList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del;URL.revokeObjectURL(clips[i].url);clips.splice(i,1);if(i<selClip)selClip--;selClip=clips.length?Math.max(0,Math.min(selClip,clips.length-1)):0;renderClipList();drawPreview();updateReady()})}
 $('clipFiles').onchange=e=>addClipFiles([...e.target.files]);
 function setMode(m){mode=m;$('mTalk').classList.toggle('on',m==='talk');$('mVlog').classList.toggle('on',m==='vlog');
  $('voBox').style.display=m==='vlog'?'block':'none';$('clipFiles').multiple=m==='vlog';
  $('clipLabel').textContent=m==='vlog'?'클립 추가 (여러 개, 순서·자르기 가능)':'영상 파일 (토킹헤드: 1개)';
- if(m==='talk'&&clips.length>1){clips.slice(0,-1).forEach(c=>URL.revokeObjectURL(c.url));clips=clips.slice(-1);renderClipList()}updateReady()}
+ if(m==='talk'&&clips.length>1){clips.slice(0,-1).forEach(c=>URL.revokeObjectURL(c.url));clips=clips.slice(-1);selClip=0;renderClipList()}updateReady()}
 $('mTalk').onclick=()=>setMode('talk');$('mVlog').onclick=()=>setMode('vlog');
 $('voFile').onchange=e=>{voBlob=e.target.files[0]||null;updateReady()};
 $('bgmFile').onchange=e=>{bgmBlob=e.target.files[0]||null;updateReady()};
@@ -192,14 +194,17 @@ function drawFrame(ctx,W,H,video,subText,trans){
 let pvVideo=null;
 async function loadFonts(){try{await Promise.race([Promise.all(FONTS.map(([f])=>document.fonts.load(`900 40px '${f}'`,'가나다ABC123'))),new Promise(r=>setTimeout(r,2000))])}catch(e){}}
 async function drawPreview(){loadFonts();const cv=$('pv'),ctx=cv.getContext('2d');
- if(clips.length&&clips[0].isImage){pvVideo=clips[0].img}
- else if(clips.length&&(!pvVideo||pvVideo.dataset.url!==clips[0].url)){pvVideo=document.createElement('video');pvVideo.muted=true;pvVideo.playsInline=true;
-  pvVideo.dataset.url=clips[0].url;pvVideo.src=clips[0].url;await new Promise(r=>{pvVideo.onloadeddata=r;pvVideo.onerror=r;setTimeout(r,1500)});
-  try{pvVideo.currentTime=Math.min(clips[0].start+0.1,clips[0].duration-0.05)}catch(e){}
+ selClip=clips.length?Math.max(0,Math.min(selClip,clips.length-1)):0;const sc=clips[selClip];
+ if(sc&&sc.isImage){pvVideo=sc.img}
+ else if(sc&&(!pvVideo||!pvVideo.dataset||pvVideo.dataset.url!==sc.url)){pvVideo=document.createElement('video');pvVideo.muted=true;pvVideo.playsInline=true;
+  pvVideo.dataset.url=sc.url;pvVideo.src=sc.url;await new Promise(r=>{pvVideo.onloadeddata=r;pvVideo.onerror=r;setTimeout(r,1500)});
+  try{pvVideo.currentTime=Math.min(sc.start+0.1,Math.max(0,sc.duration-0.05))}catch(e){}
+  await new Promise(r=>{pvVideo.onseeked=r;setTimeout(r,800)})}
+ else if(sc&&pvVideo&&pvVideo.dataset&&Math.abs((pvVideo.currentTime||0)-(sc.start+0.1))>0.6){try{pvVideo.currentTime=Math.min(sc.start+0.1,Math.max(0,sc.duration-0.05))}catch(e){}
   await new Promise(r=>{pvVideo.onseeked=r;setTimeout(r,800)})}
  const sub=cues.length?cues[0].text:($('script').value.split('\n').find(l=>l.trim())||'자막은 이렇게 한 줄씩 나옵니다');
  let pvTrans=null;const tt=$('transType').value;
- if(tt!=='none'&&clips.length>1){const c2=clips[1];
+ if(tt!=='none'&&selClip+1<clips.length){const c2=clips[selClip+1];
   if(tt==='fade')pvTrans={type:'fade',alpha:0.55};
   else if(c2.isImage)pvTrans={type:'dissolve',src:c2.img,alpha:0.5};
   else{const v2=document.createElement('video');v2.muted=true;v2.playsInline=true;v2.src=c2.url;
