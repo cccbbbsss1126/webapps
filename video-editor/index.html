@@ -25,6 +25,7 @@ a.dl{display:inline-block;background:#2c9e5f;color:#fff;padding:10px 14px;border
 <div class="card" id="secMode"><h3>1. 모드와 영상</h3><div class="mode"><button id="mTalk" class="on">토킹헤드</button><button id="mVlog">브이로그·나레이션</button></div>
 <label id="clipLabel">영상 파일 (토킹헤드: 1개)</label><input type="file" id="clipFiles" accept="video/*,image/jpeg,image/png,.jpg,.jpeg,.png">
 <div id="clipList"></div>
+<div id="durationInfo" class="small" style="margin-top:8px;line-height:1.8"></div>
 <div id="voBox" style="display:none"><label>보이스오버 파일</label><input type="file" id="voFile" accept="audio/*">
 <label>보이스오버 방식</label><select id="voMode"><option value="replace">원본 소리 교체</option><option value="mix">원본과 믹스</option></select>
 <div class="grid2"><div><label>원본 볼륨</label><input type="range" id="srcVol" min="0" max="1" step="0.05" value="0.35"></div>
@@ -34,7 +35,9 @@ a.dl{display:inline-block;background:#2c9e5f;color:#fff;padding:10px 14px;border
 <label><input type="checkbox" id="ducking" checked> 나레이션 나올 때 음악 자동 줄이기 (더킹)</label>
 <button class="ghost" id="recBtn">🎙 보이스오버 녹음 시작/정지</button><span id="recState" class="small"></span></div></div>
 <div class="card" id="secScript"><h3>2. 제목·대본·자막</h3>
-<label>제목 (필수, 두 줄 가능)</label><textarea id="title" rows="2" placeholder="예: 오늘의 이야기&#10;핵심만 체크"></textarea>
+<label>제목 (선택, 두 줄 가능 — 비우면 제목 없이 렌더링)</label><textarea id="title" rows="2" placeholder="예: 오늘의 이야기&#10;핵심만 체크"></textarea>
+<label>제목 표시</label><select id="titleMode"><option value="all" selected>영상 전체 고정</option><option value="firstSeconds">첫 N초만 표시</option><option value="firstClip">1번 클립에서만 표시</option></select>
+<div id="titleSecondsBox" style="display:none"><label>제목 표시 시간 (초)</label><input type="number" id="titleSeconds" value="5" min="0.5" step="0.5"></div>
 <label>대본 (선택 — 한 줄이 자막 한 개가 됩니다)</label><textarea id="script" rows="6" placeholder="대본을 한 줄씩 붙여넣으세요. 없으면 자막 없이 렌더링합니다."></textarea>
 <button class="ghost" id="splitScript">대본 자동 줄 나누기</button><button class="ghost" id="makeCues">대본으로 자막 만들기</button><span class="small">자막 시간은 출력 길이에 글자 수 비율로 배분되며 아래에서 고칠 수 있습니다.</span>
 <div id="cueList"></div></div>
@@ -62,12 +65,17 @@ a.dl{display:inline-block;background:#2c9e5f;color:#fff;padding:10px 14px;border
 'use strict';
 const $=id=>document.getElementById(id);
 const FONTS=[['Pretendard','Pretendard (오픈 라이선스)'],['Black Han Sans','Black Han Sans'],['Do Hyeon','Do Hyeon'],['Jua','Jua'],['Noto Sans KR','Noto Sans KR']];
-let mode='talk',clips=[],selClip=0,cues=[],cuesEdited=false,voBlob=null,bgmBlob=null,rendering=false,cancelFlag=false,styleTab='title';
+let mode='talk',clips=[],selClip=0,cues=[],cuesEdited=false,voBlob=null,bgmBlob=null,voDuration=null,rendering=false,cancelFlag=false,styleTab='title';
 const styles={title:{font:'Black Han Sans',color:'#ffffff',stroke:'#000000',strokeW:8,box:true,boxColor:'#000000',boxAlpha:0.55,size:64,spacing:0,italic:true,align:'center',pos:12},
 sub:{font:'Pretendard',color:'#ffffff',stroke:'#000000',strokeW:6,box:false,boxColor:'#000000',boxAlpha:0.55,size:40,spacing:0,italic:false,align:'center',pos:72}};
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function log(m){$('log').textContent=m}
 function fmt(t){t=Math.max(0,t||0);const m=Math.floor(t/60),s=t-m*60;return m+':'+s.toFixed(1).padStart(4,'0')}
+function clipTotalDuration(){return clips.reduce((a,c)=>a+Math.max(0,c.end-c.start),0)}
+function expectedDuration(){let total=clipTotalDuration();if($('transType').value==='dissolve'){const td=+$('transDur').value||0;for(let i=1;i<clips.length;i++){const pd=Math.max(0,clips[i-1].end-clips[i-1].start),cd=Math.max(0,clips[i].end-clips[i].start);total-=Math.min(td,pd*0.45,cd*0.45)}}return Math.max(0,total)}
+function updateDuration(){const el=$('durationInfo');if(!el)return;el.innerHTML=`클립 총 길이: <b>${fmt(clipTotalDuration())}</b><br>디졸브 반영 예상 길이: <b>${fmt(expectedDuration())}</b>`+(voBlob?`<br>보이스오버 길이: <b>${voDuration!=null&&isFinite(voDuration)?fmt(voDuration):'확인 중…'}</b>`:'')}
+async function probeVoDuration(){voDuration=null;updateDuration();if(!voBlob)return;const url=URL.createObjectURL(voBlob);try{voDuration=await new Promise(res=>{const a=document.createElement('audio');a.preload='metadata';a.onloadedmetadata=()=>res(isFinite(a.duration)?a.duration:null);a.onerror=()=>res(null);setTimeout(()=>res(null),3000);a.src=url})}finally{URL.revokeObjectURL(url);updateDuration()}}
+function titleVisibleAt(t,clipIndex,firstClipEnd){if(!$('title').value.trim())return false;const m=$('titleMode').value;if(m==='firstSeconds')return t<Math.max(0,+$('titleSeconds').value||5);if(m==='firstClip')return clipIndex===0;return true}
 function srtTime(t){t=Math.max(0,t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=Math.floor(t%60),ms=Math.round((t-Math.floor(t))*1000);return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')+','+String(ms).padStart(3,'0')}
 /* ---------- 사용 안내 (내용은 여기서만 관리) ---------- */
 const GUIDE=[
@@ -102,19 +110,19 @@ ${c.isImage?`<br><label style="display:inline-block;margin:6px 0"><input type="c
  $('clipList').querySelectorAll('[data-kb]').forEach(el=>el.onchange=()=>{clips[+el.dataset.kb].kenBurns=el.checked;drawPreview()});
  $('clipList').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0){[clips[i-1],clips[i]]=[clips[i],clips[i-1]];if(selClip===i)selClip=i-1;else if(selClip===i-1)selClip=i}renderClipList();drawPreview()});
  $('clipList').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dn;if(i<clips.length-1){[clips[i+1],clips[i]]=[clips[i],clips[i+1]];if(selClip===i)selClip=i+1;else if(selClip===i+1)selClip=i}renderClipList();drawPreview()});
- $('clipList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del;URL.revokeObjectURL(clips[i].url);clips.splice(i,1);if(i<selClip)selClip--;selClip=clips.length?Math.max(0,Math.min(selClip,clips.length-1)):0;renderClipList();drawPreview();updateReady()})}
+ $('clipList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del;URL.revokeObjectURL(clips[i].url);clips.splice(i,1);if(i<selClip)selClip--;selClip=clips.length?Math.max(0,Math.min(selClip,clips.length-1)):0;renderClipList();drawPreview();updateReady()});updateDuration()}
 $('clipFiles').onchange=e=>addClipFiles([...e.target.files]);
 function setMode(m){mode=m;$('mTalk').classList.toggle('on',m==='talk');$('mVlog').classList.toggle('on',m==='vlog');
  $('voBox').style.display=m==='vlog'?'block':'none';$('clipFiles').multiple=m==='vlog';
  $('clipLabel').textContent=m==='vlog'?'클립 추가 (여러 개, 순서·자르기 가능)':'영상 파일 (토킹헤드: 1개)';
- if(m==='talk'&&clips.length>1){clips.slice(0,-1).forEach(c=>URL.revokeObjectURL(c.url));clips=clips.slice(-1);selClip=0;renderClipList()}updateReady()}
+ if(m==='talk'&&clips.length>1){clips.slice(0,-1).forEach(c=>URL.revokeObjectURL(c.url));clips=clips.slice(-1);selClip=0;renderClipList()}updateDuration();updateReady()}
 $('mTalk').onclick=()=>setMode('talk');$('mVlog').onclick=()=>setMode('vlog');
-$('voFile').onchange=e=>{voBlob=e.target.files[0]||null;updateReady()};
+$('voFile').onchange=e=>{voBlob=e.target.files[0]||null;probeVoDuration();updateReady()};
 $('bgmFile').onchange=e=>{bgmBlob=e.target.files[0]||null;updateReady()};
 let micRec=null,micChunks=[];
 $('recBtn').onclick=async()=>{if(micRec&&micRec.state==='recording'){micRec.stop();return}
  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});micChunks=[];micRec=new MediaRecorder(st);
- micRec.ondataavailable=e=>micChunks.push(e.data);micRec.onstop=()=>{voBlob=new Blob(micChunks,{type:micRec.mimeType});st.getTracks().forEach(t=>t.stop());$('recState').textContent='녹음 완료';updateReady()};
+ micRec.ondataavailable=e=>micChunks.push(e.data);micRec.onstop=()=>{voBlob=new Blob(micChunks,{type:micRec.mimeType});st.getTracks().forEach(t=>t.stop());$('recState').textContent='녹음 완료';probeVoDuration();updateReady()};
  micRec.start();$('recState').textContent='녹음 중… 다시 누르면 정지'}catch(e){$('recState').textContent='마이크를 쓰지 못했습니다: '+e.message}};
 /* ---------- cues ---------- */
 function estOutDuration(){return clips.reduce((a,c)=>a+Math.max(0,c.end-c.start),0)}
@@ -188,12 +196,12 @@ function drawSource(ctx,W,H,src,zoom){
  if(vr>cr){sh=ih;sw=sh*cr}else{sw=iw;sh=sw/cr}
  const z=Math.max(1,zoom||1);sw/=z;sh/=z;sx=(iw-sw)/2;sy=(ih-sh)/2;
  ctx.drawImage(src,sx,sy,sw,sh,0,0,W,H);return true}
-function drawFrame(ctx,W,H,video,subText,trans,zoom){
+function drawFrame(ctx,W,H,video,subText,trans,zoom,opts){opts=opts||{};
  const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#3a4a7a');g.addColorStop(.6,'#7a3a5e');g.addColorStop(1,'#c96a3a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
  drawSource(ctx,W,H,video,zoom);
  if(trans&&trans.type==='dissolve'&&trans.src){ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,trans.alpha));drawSource(ctx,W,H,trans.src,trans.zoom);ctx.restore()}
  if(trans&&trans.type==='fade'){ctx.save();ctx.fillStyle=`rgba(0,0,0,${Math.max(0,Math.min(1,trans.alpha))})`;ctx.fillRect(0,0,W,H);ctx.restore()}
- drawTextBlock(ctx,($('title').value.trim()?$('title').value.split('\n').slice(0,2):['제목을 입력하세요','미리보기 샘플']),styles.title,W,H);
+ if(opts.title!==false){const hasTitle=!!$('title').value.trim();if(hasTitle)drawTextBlock(ctx,$('title').value.split('\n').slice(0,2),styles.title,W,H);else if(opts.sampleTitle)drawTextBlock(ctx,['제목을 입력하세요','미리보기 샘플'],styles.title,W,H)}
  if(subText)drawTextBlock(ctx,[subText],styles.sub,W,H)}
 let pvVideo=null,pvAnim=0;
 async function loadFonts(){try{await Promise.race([Promise.all(FONTS.map(([f])=>document.fonts.load(`900 40px '${f}'`,'가나다ABC123'))),new Promise(r=>setTimeout(r,2000))])}catch(e){}}
@@ -207,22 +215,17 @@ async function drawPreview(){cancelAnimationFrame(pvAnim);loadFonts();const cv=$
  else if(sc&&pvVideo&&pvVideo.dataset&&Math.abs((pvVideo.currentTime||0)-(sc.start+0.1))>0.6){try{pvVideo.currentTime=Math.min(sc.start+0.1,Math.max(0,sc.duration-0.05))}catch(e){}
   await new Promise(r=>{pvVideo.onseeked=r;setTimeout(r,800)})}
  const sub=cues.length?cues[0].text:($('script').value.split('\n').find(l=>l.trim())||'자막은 이렇게 한 줄씩 나옵니다');
- let pvTrans=null;const tt=$('transType').value;
- if(tt!=='none'&&selClip+1<clips.length){const c2=clips[selClip+1];
-  if(tt==='fade')pvTrans={type:'fade',alpha:0.55};
-  else if(c2.isImage)pvTrans={type:'dissolve',src:c2.img,alpha:0.5};
-  else{const v2=document.createElement('video');v2.muted=true;v2.playsInline=true;v2.src=c2.url;
-   await new Promise(r=>{v2.onloadeddata=r;v2.onerror=r;setTimeout(r,1200)});
-   try{v2.currentTime=c2.start+0.1}catch(e){}await new Promise(r=>{v2.onseeked=r;setTimeout(r,600)});
-   pvTrans={type:'dissolve',src:v2,alpha:0.5}}}
+ const pvTrans=null; // 미리보기는 선택 클립만 100% 선명하게
  const pvZoom=kenZoom(sc,0.5);
- drawFrame(ctx,cv.width,cv.height,clips.length?pvVideo:null,sub,pvTrans,pvZoom);
+ drawFrame(ctx,cv.width,cv.height,clips.length?pvVideo:null,sub,pvTrans,pvZoom,{sampleTitle:true,title:titleVisibleAt(0,selClip)||!$('title').value.trim()});
  if(sc&&sc.isImage&&sc.kenBurns){const dur=Math.max(0.5,sc.end-sc.start)*1000,t0=performance.now();
   const step=now=>{if(clips[selClip]!==sc||!sc.kenBurns)return;
    const pr=((now-t0)%dur)/dur;
-   drawFrame(ctx,cv.width,cv.height,pvVideo,sub,pvTrans,kenZoom(sc,pr));
+   drawFrame(ctx,cv.width,cv.height,pvVideo,sub,pvTrans,kenZoom(sc,pr),{sampleTitle:true,title:titleVisibleAt(0,selClip)||!$('title').value.trim()});
    pvAnim=requestAnimationFrame(step)};pvAnim=requestAnimationFrame(step)}}
-['transType','transDur'].forEach(id=>$(id).addEventListener('change',drawPreview));
+['transType','transDur'].forEach(id=>{$(id).addEventListener('change',()=>{drawPreview();updateDuration()});$(id).addEventListener('input',updateDuration)});
+function syncTitleMode(){$('titleSecondsBox').style.display=$('titleMode').value==='firstSeconds'?'block':'none';drawPreview()}
+$('titleMode').addEventListener('change',syncTitleMode);$('titleSeconds').addEventListener('input',drawPreview);
 ['title','script'].forEach(id=>$(id).addEventListener('input',()=>{drawPreview();updateReady()}));
 /* ---------- silence analysis ---------- */
 async function keepSegments(clip,actx){
@@ -250,42 +253,52 @@ function fallbackMime(cur,needAudio){const list=needAudio?['video/webm;codecs=vp
 function seekTo(v,t){return new Promise(res=>{const done=()=>{v.removeEventListener('seeked',done);res()};
  v.addEventListener('seeked',done);v.currentTime=t;setTimeout(done,1200)})}
 async function render(opts){
- opts=opts||{};if(rendering&&!opts.retry)return;if(!clips.length||!$('title').value.trim()){updateReady();return}
+ opts=opts||{};if(rendering&&!opts.retry)return;if(!clips.length){updateReady();return}
  rendering=true;cancelFlag=false;$('renderBtn').disabled=true;$('prog').style.display='block';$('cancelBtn').style.display='inline-block';
+ let actx=null;
  try{
   await loadFonts();await document.fonts.ready;
   const[W,H]=$('outRes').value.split('x').map(Number);
-  const actx=new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
+  actx=new (window.AudioContext||window.webkitAudioContext)();await actx.resume();
   log('무음 구간 분석 중…');const segments=[];let outT=0;
   const transType=$('transType').value,transDur=transType==='none'?0:+$('transDur').value;
   let prevClip=null;
-  for(const clip of clips){const keeps=await keepSegments(clip,actx);
+  for(let ci=0;ci<clips.length;ci++){const clip=clips[ci];const keeps=await keepSegments(clip,actx);
    for(const k of keeps){let ov=0;
     if(transDur>0&&prevClip&&prevClip!==clip&&segments.length){
      const prev=segments[segments.length-1];
      ov=Math.min(transDur,(prev.e-prev.s)*0.45,(k.e-k.s)*0.45);if(transType==='dissolve')outT-=ov}
-    segments.push({clip,s:k.s,e:k.e,outStart:outT,overlap:ov});outT+=k.e-k.s;prevClip=clip}}
+    segments.push({clip,clipIndex:ci,s:k.s,e:k.e,outStart:outT,overlap:ov});outT+=k.e-k.s;prevClip=clip}}
+  segments.forEach(seg=>{seg.dur=seg.e-seg.s;seg.outEnd=seg.outStart+seg.dur});
   const total=outT;if(total<=0)throw new Error('출력 구간이 없습니다');
   if(cuesEdited&&cues.length){const base=Math.max(...cues.map(c=>c.end),0.001);const r=total/base;cues=cues.map(c=>({start:c.start*r,end:c.end*r,text:c.text}));renderCues()}else if($('script').value.trim())makeCues(total);else if(cues.length&&estOutDuration()>0){const r=total/estOutDuration();cues=cues.map(c=>({start:c.start*r,end:c.end*r,text:c.text}))}
   const outCues=cues.map(c=>({...c})).filter(c=>c.text.trim());
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d');
-  const v=document.createElement('video');v.muted=false;v.playsInline=true;v._srcNode=actx.createMediaElementSource(v);
-  const srcGain=actx.createGain();const dest=actx.createMediaStreamDestination();
-  v._srcNode.disconnect();v._srcNode.connect(srcGain);srcGain.connect(dest);if($('monitor').checked)srcGain.connect(actx.destination);
+  const dest=actx.createMediaStreamDestination();
+  const hasVO=mode==='vlog'&&voBlob,hasBGM=mode==='vlog'&&bgmBlob;
+  const baseSrcVol=hasVO?($('voMode').value==='replace'?0:+$('srcVol').value):1;
+  // 녹화 시작 전에 모든 클립을 미리 준비한다. prepVideo 대기가 녹화 시간에 섞이지 않는다.
+  log('클립 준비 중…');
+  for(const seg of segments){
+   if(seg.clip.isImage){seg.src=seg.clip.img;continue}
+   const v=document.createElement('video');v.playsInline=true;v.preload='auto';v.src=seg.clip.url;
+   await new Promise(r=>{v.onloadeddata=r;v.onerror=r;setTimeout(r,2500)});
+   await seekTo(v,seg.s);
+   seg.el=v;seg.src=v;seg.started=false;
+   seg.node=actx.createMediaElementSource(v);seg.gain=actx.createGain();seg.gain.gain.value=0;
+   seg.node.disconnect();seg.node.connect(seg.gain);seg.gain.connect(dest);
+   if($('monitor').checked)seg.gain.connect(actx.destination)}
   let voEl=null,voGain=null;
-  const hasVO=mode==='vlog'&&voBlob;
-  srcGain.gain.value=hasVO?($('voMode').value==='replace'?0:+$('srcVol').value):1;
-  if(hasVO){voEl=document.createElement('audio');voEl.src=URL.createObjectURL(voBlob);voEl.dataset.objUrl=voEl.src;voEl._srcNode=actx.createMediaElementSource(voEl);
-   voGain=actx.createGain();voGain.gain.value=+$('voVol').value;
+  if(hasVO){voEl=document.createElement('audio');voEl.src=URL.createObjectURL(voBlob);voEl.dataset.objUrl=voEl.src;
+   await new Promise(r=>{voEl.onloadeddata=r;voEl.onerror=r;setTimeout(r,2000)});
+   voEl._srcNode=actx.createMediaElementSource(voEl);voGain=actx.createGain();voGain.gain.value=+$('voVol').value;
    voEl._srcNode.disconnect();voEl._srcNode.connect(voGain);voGain.connect(dest);if($('monitor').checked)voGain.connect(actx.destination)}
   let bgmEl=null,bgmGain=null;
-  const hasBGM=mode==='vlog'&&bgmBlob;
   if(hasBGM){bgmEl=document.createElement('audio');bgmEl.loop=true;bgmEl.src=URL.createObjectURL(bgmBlob);bgmEl.dataset.objUrl=bgmEl.src;
-   bgmEl._srcNode=actx.createMediaElementSource(bgmEl);bgmGain=actx.createGain();
-   const bv=+$('bgmVol').value;bgmGain.gain.value=0;
+   await new Promise(r=>{bgmEl.onloadeddata=r;bgmEl.onerror=r;setTimeout(r,2000)});
+   bgmEl._srcNode=actx.createMediaElementSource(bgmEl);bgmGain=actx.createGain();bgmGain.gain.value=0;
    bgmEl._srcNode.disconnect();bgmEl._srcNode.connect(bgmGain);bgmGain.connect(dest);
-   if($('monitor').checked)bgmGain.connect(actx.destination);
-   bgmEl._vol=bv}
+   if($('monitor').checked)bgmGain.connect(actx.destination);bgmEl._vol=+$('bgmVol').value}
   const needAudio=clips.some(c=>!c.isImage)||hasVO||hasBGM;
   const stream=new MediaStream([...canvas.captureStream(30).getVideoTracks(),...(needAudio?dest.stream.getAudioTracks():[])]);
   const mime=pickMime(needAudio,opts.mime);
@@ -296,9 +309,35 @@ async function render(opts){
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onerror=e=>{recError=(e&&e.error)||new Error('MediaRecorder 오류');log('녹화 오류: '+recError.message)};
   const stopped=new Promise(r=>rec.onstop=r);
-  drawFrame(ctx,W,H,null,'');rec.start(250);rec.pause();
-  if(voEl){voEl.currentTime=0;await voEl.play().catch(()=>{})}
-  if(bgmEl){bgmEl.currentTime=0;await bgmEl.play().catch(()=>{});
+  function frameAt(t){
+   let idx=-1;segments.forEach((seg,i)=>{if(t>=seg.outStart&&t<seg.outEnd)idx=i}); // 디졸브 겹침 구간에서는 다음 클립이 활성
+   if(idx<0)idx=t<segments[0].outStart?0:segments.length-1;
+   const seg=segments[idx],prev=idx>0?segments[idx-1]:null,next=segments[idx+1]||null;
+   const cue=outCues.find(c=>t>=c.start&&t<c.end);
+   let trans=null,base=seg,baseZoom=kenZoom(seg.clip,(t-seg.outStart)/Math.max(0.1,seg.dur));
+   const dissolving=transType==='dissolve'&&prev&&seg.overlap>0&&t<seg.outStart+seg.overlap;
+   if(dissolving){const pr=Math.max(0,Math.min(1,(t-seg.outStart)/seg.overlap));base=prev;
+    baseZoom=kenZoom(prev.clip,(t-prev.outStart)/Math.max(0.1,prev.dur));
+    trans={type:'dissolve',src:seg.src,alpha:pr,zoom:kenZoom(seg.clip,(t-seg.outStart)/Math.max(0.1,seg.dur))}}
+   else if(transType==='fade'&&next&&next.overlap>0&&t>=seg.outEnd-next.overlap){
+    const pr=Math.max(0,Math.min(1,(t-(seg.outEnd-next.overlap))/next.overlap));trans={type:'fade',alpha:Math.sin(pr*Math.PI)}}
+   for(const sg of segments){if(!sg.el)continue;
+    const active=t>=sg.outStart-0.02&&t<sg.outEnd;
+    if(active&&!sg.started){sg.started=true;sg.el.play().catch(()=>{})}
+    if(!active&&sg.started&&!sg.el.paused)sg.el.pause();
+    if(sg.gain){let g=0;
+     if(dissolving&&sg===prev)g=baseSrcVol*(1-trans.alpha);
+     else if(dissolving&&sg===seg)g=baseSrcVol*trans.alpha;
+     else if(sg===seg)g=baseSrcVol;
+     sg.gain.gain.value=g}
+    if(active&&sg.started&&!sg.el.seeking){const expected=sg.s+(t-sg.outStart),now=performance.now();
+     if(Math.abs(sg.el.currentTime-expected)>0.35&&t-sg.outStart>0.25&&now-(sg._lastSeek||0)>600){sg._lastSeek=now;try{sg.el.currentTime=expected}catch(e){}}}}
+   drawFrame(ctx,W,H,base.src,cue?cue.text:'',trans,baseZoom,{title:titleVisibleAt(Math.min(t,total),seg.clipIndex)})}
+  frameAt(0);
+  rec.start(250);
+  const t0=performance.now();
+  if(voEl){voEl.currentTime=0;voEl.play().catch(()=>{})}
+  if(bgmEl){bgmEl.currentTime=0;bgmEl.play().catch(()=>{});
    const bv=bgmEl._vol,now=actx.currentTime,g=bgmGain.gain;
    g.cancelScheduledValues(now);g.setValueAtTime(0,now);g.linearRampToValueAtTime(bv,now+0.5);
    if($('ducking').checked&&hasVO){
@@ -308,52 +347,22 @@ async function render(opts){
      g.setValueAtTime(bv*0.4,Math.max(t1+0.15,t2-0.15));g.linearRampToValueAtTime(bv,t2+0.15)}}
    const fo=Math.min(1,total*0.2);g.setValueAtTime(bv,now+Math.max(0.5,total-fo));
    g.linearRampToValueAtTime(0,now+total)}
-  const t0=performance.now();
-  // second element for dissolve
-  const v2=document.createElement('video');v2.muted=false;v2.playsInline=true;
-  v2._srcNode=actx.createMediaElementSource(v2);const srcGain2=actx.createGain();srcGain2.gain.value=0;
-  v2._srcNode.disconnect();v2._srcNode.connect(srcGain2);srcGain2.connect(dest);
-  if($('monitor').checked)srcGain2.connect(actx.destination);
-  const baseSrcVol=srcGain.gain.value;
-  async function prepVideo(el,seg){if(seg.clip.isImage)return seg.clip.img;
-   if(el.dataset.url!==seg.clip.url){el.src=seg.clip.url;el.dataset.url=seg.clip.url;
-    await new Promise(r=>{el.onloadeddata=r;el.onerror=r;setTimeout(r,2000)})}
-   await seekTo(el,seg.s+(seg._skip||0));return el}
-  for(let si=0;si<segments.length;si++){const seg=segments[si];if(cancelFlag||recError)break;
-   const next=segments[si+1];
-   const curSrc=await prepVideo(v,seg);
-   drawFrame(ctx,W,H,curSrc,'');if(rec.state==='paused')rec.resume();
-   if(!seg.clip.isImage)await v.play().catch(()=>{});
-   const segDur=seg.e-seg.s,wall0=performance.now();
-   let nextSrc=null,nextStarted=false;
-   await new Promise(resolve=>{const tick=async()=>{
-     if(cancelFlag||recError){resolve();return}
-     const elapsed=seg.clip.isImage?(performance.now()-wall0)/1000+(seg._skip||0):(v.currentTime-seg.s);
-     if(elapsed>=segDur||(!seg.clip.isImage&&v.ended)){resolve();return}
-     const outNow=seg.outStart+elapsed;
-     const cue=outCues.find(c=>outNow>=c.start&&outNow<c.end);
-     let trans=null;
-     if(next&&next.overlap>0&&elapsed>=segDur-next.overlap){
-      const pr=(elapsed-(segDur-next.overlap))/next.overlap;
-      if(transType==='dissolve'){
-       if(!nextStarted){nextStarted=true;next._skip=next.overlap;nextSrc=await prepVideo(v2,{...next,_skip:0});
-        if(!next.clip.isImage)await v2.play().catch(()=>{})}
-       trans={type:'dissolve',src:nextSrc,alpha:pr,zoom:kenZoom(next.clip,(pr*next.overlap)/Math.max(0.1,next.e-next.s))};
-       srcGain.gain.value=baseSrcVol*(1-pr);srcGain2.gain.value=baseSrcVol*pr;
-      }else if(transType==='fade'){trans={type:'fade',alpha:Math.sin(pr*Math.PI)}}}
-     drawFrame(ctx,W,H,curSrc,cue?cue.text:'',trans,kenZoom(seg.clip,elapsed/segDur));
-     $('prog').value=Math.min(1,outNow/total);
-     log(`렌더링 중 ${fmt(outNow)} / ${fmt(total)}`);
-     requestAnimationFrame(tick)};tick()});
-   if(!seg.clip.isImage)v.pause();
-   // swap v2 into v for next segment when dissolve pre-started it
-   if(nextStarted&&next&&!next.clip.isImage){
-    v.src=v2.src;v.dataset.url=v2.dataset.url;
-    await new Promise(r=>{v.onloadeddata=r;v.onerror=r;setTimeout(r,1500)});
-    // note: next segment will seek to its start; brief overlap audio handled by gains
-    srcGain.gain.value=baseSrcVol;srcGain2.gain.value=0;v2.pause()}
-   if(rec.state==='recording'&&si<segments.length-1&&!(next&&next.overlap>0&&transType==='dissolve'))rec.pause()}
-  if(voEl){voEl.pause();if(voEl.dataset.objUrl)URL.revokeObjectURL(voEl.dataset.objUrl)}if(bgmEl){bgmEl.pause();if(bgmEl.dataset.objUrl)URL.revokeObjectURL(bgmEl.dataset.objUrl)}if(rec.state==='paused')rec.resume();if(rec.state!=='inactive')rec.stop();await Promise.race([stopped,new Promise(r=>setTimeout(r,3000))]);
+  // 전체 타임라인을 벽시계 기준으로 진행한다. 준비 대기가 경과 시간을 앞당기지 않는다.
+  await new Promise(resolve=>{let lastDraw=0,lastLog=0;
+   const iv=setInterval(()=>{const t=(performance.now()-t0)/1000;
+    if(cancelFlag||recError||t>=total+0.03){clearInterval(iv);cancelAnimationFrame(raf);resolve();return}
+    if(performance.now()-lastDraw>=16){lastDraw=performance.now();frameAt(Math.min(t,total))}
+    if(performance.now()-lastLog>200){lastLog=performance.now();$('prog').value=Math.min(1,t/total);log(`렌더링 중 ${fmt(Math.min(t,total))} / ${fmt(total)}`)}},33);
+   let raf;const loop=()=>{const t=(performance.now()-t0)/1000;
+    if(cancelFlag||recError||t>=total+0.03)return;
+    if(performance.now()-lastDraw>=16){lastDraw=performance.now();frameAt(Math.min(t,total))}
+    raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)});
+  const wallDuration=(performance.now()-t0)/1000;
+  segments.forEach(sg=>{if(sg.el)sg.el.pause()});
+  if(voEl){voEl.pause();if(voEl.dataset.objUrl)URL.revokeObjectURL(voEl.dataset.objUrl)}
+  if(bgmEl){bgmEl.pause();if(bgmEl.dataset.objUrl)URL.revokeObjectURL(bgmEl.dataset.objUrl)}
+  if(rec.state!=='inactive')rec.stop();
+  await Promise.race([stopped,new Promise(r=>setTimeout(r,3000))]);
   const type=rec.mimeType||mime||'video/webm';const ext=type.includes('mp4')?'mp4':'webm';
   const blob=new Blob(chunks,{type});
   if(cancelFlag){log('취소했습니다')}
@@ -363,9 +372,10 @@ async function render(opts){
     if(fb){log('녹화에 실패해 형식을 바꿔 자동으로 다시 시도합니다 ('+why+') → '+fb);
      await actx.close().catch(()=>{});rendering=false;await render({retry:true,mime:fb});return}}
    log('오류: 녹화에 실패했습니다 ('+why+'). 다른 브라우저(크롬 등)에서 다시 시도하거나 해상도를 낮춰 주세요.')}
-  else{addJob(blob,ext,outCues,total,W,H);log(`완료: ${fmt(total)} · ${W}×${H} · ${type} · ${(blob.size/1048576).toFixed(1)}MB`)}
+  else{addJob(blob,ext,outCues,total,W,H);if(window._lastJob)window._lastJob.wallDuration=wallDuration;
+   log(`완료: ${fmt(total)} · ${W}×${H} · ${type} · ${(blob.size/1048576).toFixed(1)}MB`)}
   await actx.close().catch(()=>{});
- }catch(e){log('오류: '+e.message);console.error(e)}
+ }catch(e){log('오류: '+e.message);console.error(e);if(actx)await actx.close().catch(()=>{})}
  rendering=false;$('renderBtn').disabled=false;$('cancelBtn').style.display='none';updateReady()}
 function addJob(blob,ext,outCues,total,W,H){
  const url=URL.createObjectURL(blob);const srt=buildSRT(outCues);
@@ -384,14 +394,14 @@ $('renderBtn').onclick=()=>render();$('cancelBtn').onclick=()=>{cancelFlag=true}
 /* ---------- ready / defaults ---------- */
 function updateReady(){const hasVideo=clips.length>0,hasTitle=!!$('title').value.trim();
  $('ready').innerHTML=`<span class="${hasVideo?'ok':'no'}">${hasVideo?'✓ 클립 '+clips.length+'개 준비됨':'✗ 클립이 없습니다 — 영상·이미지 파일을 넣어 주세요'}</span><br>
- <span class="${hasTitle?'ok':'no'}">${hasTitle?'✓ 제목 준비됨':'✗ 제목이 비어 있습니다 — 제목은 필수입니다'}</span><br>
+ <span class="ok">✓ ${hasTitle?'제목 준비됨':'제목 없음 — 제목 없이 렌더링합니다'}</span><br>
  <span class="ok">✓ ${$('script').value.trim()?'대본으로 자막을 만듭니다':'대본 없음 — 자막 없이 렌더링합니다'}</span>`;
- $('renderBtn').disabled=rendering||!hasVideo||!hasTitle}
-$('saveDef').onclick=()=>{const d={styles,cutSilence:$('cutSilence').checked,silDb:$('silDb').value,silPad:$('silPad').value,outRes:$('outRes').value,voMode:$('voMode').value,monitor:$('monitor').checked,bgmVol:$('bgmVol').value,ducking:$('ducking').checked,transType:$('transType').value,transDur:$('transDur').value};
+ $('renderBtn').disabled=rendering||!hasVideo;updateDuration()}
+$('saveDef').onclick=()=>{const d={styles,cutSilence:$('cutSilence').checked,silDb:$('silDb').value,silPad:$('silPad').value,outRes:$('outRes').value,voMode:$('voMode').value,monitor:$('monitor').checked,bgmVol:$('bgmVol').value,ducking:$('ducking').checked,transType:$('transType').value,transDur:$('transDur').value,titleMode:$('titleMode').value,titleSeconds:$('titleSeconds').value};
  localStorage.setItem('videoEditorDefaults',JSON.stringify(d));$('defMsg').textContent='기본값으로 저장했습니다'};
 function loadDef(){try{const d=JSON.parse(localStorage.getItem('videoEditorDefaults'));if(!d)return false;
  Object.assign(styles.title,d.styles.title);Object.assign(styles.sub,d.styles.sub);
- $('cutSilence').checked=d.cutSilence;$('silDb').value=d.silDb;$('silPad').value=d.silPad;$('outRes').value=d.outRes;$('voMode').value=d.voMode;if(d.monitor!==undefined)$('monitor').checked=d.monitor;if(d.bgmVol!==undefined)$('bgmVol').value=d.bgmVol;if(d.ducking!==undefined)$('ducking').checked=d.ducking;if(d.transType)$('transType').value=d.transType;if(d.transDur)$('transDur').value=d.transDur;return true}catch(e){return false}}
-if(!loadDef())$('transType').value='dissolve';styleForm();loadFonts().then(drawPreview);drawPreview();updateReady();
-window.VideoEditor={addClipFiles,setMode,render,makeCues,buildSRT,autoSplitScript,splitLine,getState:()=>({clips:clips.length,clipInfo:clips.map(c=>({name:c.name,isImage:!!c.isImage,kenBurns:!!c.kenBurns,start:c.start,end:c.end})),cues:cues.length,last:window._lastJob||null}),kenZoom,setBGM:b=>{bgmBlob=b},setVO:b=>{voBlob=b}};
+ $('cutSilence').checked=d.cutSilence;$('silDb').value=d.silDb;$('silPad').value=d.silPad;$('outRes').value=d.outRes;$('voMode').value=d.voMode;if(d.monitor!==undefined)$('monitor').checked=d.monitor;if(d.bgmVol!==undefined)$('bgmVol').value=d.bgmVol;if(d.ducking!==undefined)$('ducking').checked=d.ducking;if(d.transType)$('transType').value=d.transType;if(d.transDur)$('transDur').value=d.transDur;if(d.titleMode)$('titleMode').value=d.titleMode;if(d.titleSeconds)$('titleSeconds').value=d.titleSeconds;return true}catch(e){return false}}
+if(!loadDef())$('transType').value='dissolve';syncTitleMode();styleForm();updateDuration();loadFonts().then(drawPreview);drawPreview();updateReady();
+window.VideoEditor={addClipFiles,setMode,render,makeCues,buildSRT,autoSplitScript,splitLine,getState:()=>({duration:{clipTotal:clipTotalDuration(),expected:expectedDuration(),vo:voDuration},titleMode:$('titleMode').value,titleSeconds:+$('titleSeconds').value,clips:clips.length,clipInfo:clips.map(c=>({name:c.name,isImage:!!c.isImage,kenBurns:!!c.kenBurns,start:c.start,end:c.end})),cues:cues.length,last:window._lastJob||null}),kenZoom,setBGM:b=>{bgmBlob=b},setVO:b=>{voBlob=b;probeVoDuration()}};
 </script></body></html>
