@@ -98,7 +98,7 @@ function renderClipList(){selClip=clips.length?Math.max(0,Math.min(selClip,clips
 ${c.isImage?`<br><label style="display:inline-block;margin:6px 0"><input type="checkbox" data-kb="${i}" ${c.kenBurns?'checked':''}> 서서히 확대(켄 번즈)</label>`:''}
  <button class="ghost" data-up="${i}">↑</button><button class="ghost" data-dn="${i}">↓</button><button class="ghost" data-del="${i}">삭제</button></div>`).join('');
  $('clipList').querySelectorAll('[data-sel]').forEach(el=>el.onclick=e=>{if(e.target.closest('input,button,label'))return;selClip=+el.dataset.sel;renderClipList();drawPreview()});
- $('clipList').querySelectorAll('input[data-k]').forEach(el=>el.onchange=()=>{const c=clips[+el.dataset.i];let v=Math.max(0,+el.value||0);if(c.isImage){c[el.dataset.k]=Math.min(v,120);c.duration=Math.max(c.duration,c.end)}else c[el.dataset.k]=Math.min(v,c.duration);if(c.end<=c.start)c.end=c.isImage?c.start+0.5:Math.min(c.duration,c.start+0.1);drawPreview();updateReady()});
+ $('clipList').querySelectorAll('input[data-k]').forEach(el=>el.onchange=()=>{const c=clips[+el.dataset.i];let v=Math.max(0,+el.value||0);if(c.isImage){c[el.dataset.k]=Math.min(v,120);c.duration=Math.max(c.duration,c.end)}else c[el.dataset.k]=Math.min(v,c.duration);if(c.end<=c.start)c.end=c.isImage?c.start+0.5:Math.min(c.duration,c.start+0.1);renderClipList();drawPreview();updateReady()});
  $('clipList').querySelectorAll('[data-kb]').forEach(el=>el.onchange=()=>{clips[+el.dataset.kb].kenBurns=el.checked;drawPreview()});
  $('clipList').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0){[clips[i-1],clips[i]]=[clips[i],clips[i-1]];if(selClip===i)selClip=i-1;else if(selClip===i-1)selClip=i}renderClipList();drawPreview()});
  $('clipList').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dn;if(i<clips.length-1){[clips[i+1],clips[i]]=[clips[i],clips[i+1]];if(selClip===i)selClip=i+1;else if(selClip===i+1)selClip=i}renderClipList();drawPreview()});
@@ -242,12 +242,15 @@ async function keepSegments(clip,actx){
   return cut.length?cut:[base];
  }catch(e){log('무음 분석을 못 해 원본 구간을 그대로 씁니다: '+clip.name);return[base]}}
 /* ---------- render ---------- */
-function pickMime(){const list=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+function pickMime(needAudio,override){if(override&&window.MediaRecorder&&MediaRecorder.isTypeSupported(override))return override;
+ const list=needAudio?['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
  for(const m of list)if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return ''}
+function fallbackMime(cur,needAudio){const list=needAudio?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']:['video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm','video/mp4'];
+ for(const m of list)if(m!==cur&&window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return ''}
 function seekTo(v,t){return new Promise(res=>{const done=()=>{v.removeEventListener('seeked',done);res()};
  v.addEventListener('seeked',done);v.currentTime=t;setTimeout(done,1200)})}
-async function render(){
- if(rendering)return;if(!clips.length||!$('title').value.trim()){updateReady();return}
+async function render(opts){
+ opts=opts||{};if(rendering&&!opts.retry)return;if(!clips.length||!$('title').value.trim()){updateReady();return}
  rendering=true;cancelFlag=false;$('renderBtn').disabled=true;$('prog').style.display='block';$('cancelBtn').style.display='inline-block';
  try{
   await loadFonts();await document.fonts.ready;
@@ -283,9 +286,15 @@ async function render(){
    bgmEl._srcNode.disconnect();bgmEl._srcNode.connect(bgmGain);bgmGain.connect(dest);
    if($('monitor').checked)bgmGain.connect(actx.destination);
    bgmEl._vol=bv}
-  const stream=new MediaStream([...canvas.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
-  const mime=pickMime();const rec=new MediaRecorder(stream,{mimeType:mime||undefined,videoBitsPerSecond:W>=2160?45000000:W>=1080?16000000:8000000,audioBitsPerSecond:192000});
-  const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const needAudio=clips.some(c=>!c.isImage)||hasVO||hasBGM;
+  const stream=new MediaStream([...canvas.captureStream(30).getVideoTracks(),...(needAudio?dest.stream.getAudioTracks():[])]);
+  const mime=pickMime(needAudio,opts.mime);
+  let rec;try{rec=new MediaRecorder(stream,{mimeType:mime||undefined,videoBitsPerSecond:W>=2160?45000000:W>=1080?16000000:8000000,audioBitsPerSecond:192000})}catch(e){
+   if(!opts.retry){const fb=fallbackMime(mime,needAudio);if(fb){log('녹화 형식을 바꿔 다시 시도합니다: '+fb);await actx.close().catch(()=>{});rendering=false;await render({retry:true,mime:fb});return}}
+   throw new Error('이 브라우저에서 녹화를 시작할 수 없습니다. 다른 브라우저(크롬 등)에서 다시 시도해 주세요. ('+e.message+')')}
+  const chunks=[];let recError=null;
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onerror=e=>{recError=(e&&e.error)||new Error('MediaRecorder 오류');log('녹화 오류: '+recError.message)};
   const stopped=new Promise(r=>rec.onstop=r);
   drawFrame(ctx,W,H,null,'');rec.start(250);rec.pause();
   if(voEl){voEl.currentTime=0;await voEl.play().catch(()=>{})}
@@ -310,7 +319,7 @@ async function render(){
    if(el.dataset.url!==seg.clip.url){el.src=seg.clip.url;el.dataset.url=seg.clip.url;
     await new Promise(r=>{el.onloadeddata=r;el.onerror=r;setTimeout(r,2000)})}
    await seekTo(el,seg.s+(seg._skip||0));return el}
-  for(let si=0;si<segments.length;si++){const seg=segments[si];if(cancelFlag)break;
+  for(let si=0;si<segments.length;si++){const seg=segments[si];if(cancelFlag||recError)break;
    const next=segments[si+1];
    const curSrc=await prepVideo(v,seg);
    drawFrame(ctx,W,H,curSrc,'');if(rec.state==='paused')rec.resume();
@@ -318,7 +327,7 @@ async function render(){
    const segDur=seg.e-seg.s,wall0=performance.now();
    let nextSrc=null,nextStarted=false;
    await new Promise(resolve=>{const tick=async()=>{
-     if(cancelFlag){resolve();return}
+     if(cancelFlag||recError){resolve();return}
      const elapsed=seg.clip.isImage?(performance.now()-wall0)/1000+(seg._skip||0):(v.currentTime-seg.s);
      if(elapsed>=segDur||(!seg.clip.isImage&&v.ended)){resolve();return}
      const outNow=seg.outStart+elapsed;
@@ -344,10 +353,17 @@ async function render(){
     // note: next segment will seek to its start; brief overlap audio handled by gains
     srcGain.gain.value=baseSrcVol;srcGain2.gain.value=0;v2.pause()}
    if(rec.state==='recording'&&si<segments.length-1&&!(next&&next.overlap>0&&transType==='dissolve'))rec.pause()}
-  if(voEl){voEl.pause();if(voEl.dataset.objUrl)URL.revokeObjectURL(voEl.dataset.objUrl)}if(bgmEl){bgmEl.pause();if(bgmEl.dataset.objUrl)URL.revokeObjectURL(bgmEl.dataset.objUrl)}if(rec.state==='paused')rec.resume();rec.stop();await stopped;
+  if(voEl){voEl.pause();if(voEl.dataset.objUrl)URL.revokeObjectURL(voEl.dataset.objUrl)}if(bgmEl){bgmEl.pause();if(bgmEl.dataset.objUrl)URL.revokeObjectURL(bgmEl.dataset.objUrl)}if(rec.state==='paused')rec.resume();if(rec.state!=='inactive')rec.stop();await Promise.race([stopped,new Promise(r=>setTimeout(r,3000))]);
   const type=rec.mimeType||mime||'video/webm';const ext=type.includes('mp4')?'mp4':'webm';
   const blob=new Blob(chunks,{type});
-  if(cancelFlag){log('취소했습니다')}else{addJob(blob,ext,outCues,total,W,H);log(`완료: ${fmt(total)} · ${W}×${H} · ${type} · ${(blob.size/1048576).toFixed(1)}MB`)}
+  if(cancelFlag){log('취소했습니다')}
+  else if(recError||blob.size===0){
+   const why=recError?recError.message:'결과 파일이 0바이트입니다';
+   if(!opts.retry){const fb=fallbackMime(mime,needAudio);
+    if(fb){log('녹화에 실패해 형식을 바꿔 자동으로 다시 시도합니다 ('+why+') → '+fb);
+     await actx.close().catch(()=>{});rendering=false;await render({retry:true,mime:fb});return}}
+   log('오류: 녹화에 실패했습니다 ('+why+'). 다른 브라우저(크롬 등)에서 다시 시도하거나 해상도를 낮춰 주세요.')}
+  else{addJob(blob,ext,outCues,total,W,H);log(`완료: ${fmt(total)} · ${W}×${H} · ${type} · ${(blob.size/1048576).toFixed(1)}MB`)}
   await actx.close().catch(()=>{});
  }catch(e){log('오류: '+e.message);console.error(e)}
  rendering=false;$('renderBtn').disabled=false;$('cancelBtn').style.display='none';updateReady()}
@@ -364,7 +380,7 @@ function addJob(blob,ext,outCues,total,W,H){
  div.querySelector('.replay').onclick=()=>{const vd=div.querySelector('video');vd.currentTime=0;vd.play()};
  const jobs=$('jobs');if(jobs.querySelector('p'))jobs.innerHTML='';jobs.prepend(div);
  window._lastJob={blob,ext,srt,total,W,H,type:blob.type}}
-$('renderBtn').onclick=render;$('cancelBtn').onclick=()=>{cancelFlag=true};
+$('renderBtn').onclick=()=>render();$('cancelBtn').onclick=()=>{cancelFlag=true};
 /* ---------- ready / defaults ---------- */
 function updateReady(){const hasVideo=clips.length>0,hasTitle=!!$('title').value.trim();
  $('ready').innerHTML=`<span class="${hasVideo?'ok':'no'}">${hasVideo?'✓ 클립 '+clips.length+'개 준비됨':'✗ 클립이 없습니다 — 영상·이미지 파일을 넣어 주세요'}</span><br>
@@ -373,9 +389,9 @@ function updateReady(){const hasVideo=clips.length>0,hasTitle=!!$('title').value
  $('renderBtn').disabled=rendering||!hasVideo||!hasTitle}
 $('saveDef').onclick=()=>{const d={styles,cutSilence:$('cutSilence').checked,silDb:$('silDb').value,silPad:$('silPad').value,outRes:$('outRes').value,voMode:$('voMode').value,monitor:$('monitor').checked,bgmVol:$('bgmVol').value,ducking:$('ducking').checked,transType:$('transType').value,transDur:$('transDur').value};
  localStorage.setItem('videoEditorDefaults',JSON.stringify(d));$('defMsg').textContent='기본값으로 저장했습니다'};
-function loadDef(){try{const d=JSON.parse(localStorage.getItem('videoEditorDefaults'));if(!d)return;
+function loadDef(){try{const d=JSON.parse(localStorage.getItem('videoEditorDefaults'));if(!d)return false;
  Object.assign(styles.title,d.styles.title);Object.assign(styles.sub,d.styles.sub);
- $('cutSilence').checked=d.cutSilence;$('silDb').value=d.silDb;$('silPad').value=d.silPad;$('outRes').value=d.outRes;$('voMode').value=d.voMode;if(d.monitor!==undefined)$('monitor').checked=d.monitor;if(d.bgmVol!==undefined)$('bgmVol').value=d.bgmVol;if(d.ducking!==undefined)$('ducking').checked=d.ducking;if(d.transType)$('transType').value=d.transType;if(d.transDur)$('transDur').value=d.transDur}catch(e){}}
-loadDef();$('transType').value='dissolve';styleForm();loadFonts().then(drawPreview);drawPreview();updateReady();
+ $('cutSilence').checked=d.cutSilence;$('silDb').value=d.silDb;$('silPad').value=d.silPad;$('outRes').value=d.outRes;$('voMode').value=d.voMode;if(d.monitor!==undefined)$('monitor').checked=d.monitor;if(d.bgmVol!==undefined)$('bgmVol').value=d.bgmVol;if(d.ducking!==undefined)$('ducking').checked=d.ducking;if(d.transType)$('transType').value=d.transType;if(d.transDur)$('transDur').value=d.transDur;return true}catch(e){return false}}
+if(!loadDef())$('transType').value='dissolve';styleForm();loadFonts().then(drawPreview);drawPreview();updateReady();
 window.VideoEditor={addClipFiles,setMode,render,makeCues,buildSRT,autoSplitScript,splitLine,getState:()=>({clips:clips.length,clipInfo:clips.map(c=>({name:c.name,isImage:!!c.isImage,kenBurns:!!c.kenBurns,start:c.start,end:c.end})),cues:cues.length,last:window._lastJob||null}),kenZoom,setBGM:b=>{bgmBlob=b},setVO:b=>{voBlob=b}};
 </script></body></html>
